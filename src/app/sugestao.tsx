@@ -12,6 +12,7 @@ import { getErrorMessage } from '@/services/api';
 import {
   generateSuggestion,
   getCurrentSuggestion,
+  markSuggestionRead,
   sendSuggestionFeedback,
   suggestionKeys,
   type SuggestionBatch,
@@ -43,6 +44,12 @@ export default function Sugestao() {
   }, [needsFirst, notStarted, generateNow]);
 
   const batch = current.data ?? null;
+
+  // A análise apareceu na tela: conta como lida (conquista "Conselheiro"). Uma vez por análise.
+  const shownId = batch ? batch.headline.id : null;
+  useEffect(() => {
+    if (shownId) markSuggestionRead(shownId).catch(() => {});
+  }, [shownId]);
   const working = current.isPending || generate.isPending || (needsFirst && notStarted);
 
   return (

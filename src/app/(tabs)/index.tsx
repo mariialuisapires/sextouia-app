@@ -1,6 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +15,7 @@ import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getCurrentBudget, type Budget } from '@/services/budgets';
 import { getGoals, goalKeys } from '@/services/goals';
 import { getCurrentSuggestion, suggestionKeys } from '@/services/suggestions';
+import { achievementKeys, getAchievements } from '@/services/achievements';
 import { getTransactions, transactionKeys } from '@/services/transactions';
 import { formatWeekRange } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
@@ -34,6 +36,18 @@ export default function Dashboard() {
 
   const goals = useQuery({ queryKey: goalKeys.list, queryFn: getGoals });
   const suggestion = useQuery({ queryKey: suggestionKeys.current, queryFn: getCurrentSuggestion });
+  // Consultar as conquistas também avalia as regras: "newlyUnlocked" traz o que acabou de ser desbloqueado.
+  const achievements = useQuery({ queryKey: achievementKeys.all, queryFn: getAchievements });
+  const [dismissed, setDismissed] = useState<string[]>([]);
+
+  // As abas ficam montadas: ao voltar para o Início (ex.: depois de concluir uma meta), reavalia as conquistas.
+  const queryClient = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: achievementKeys.all });
+    }, [queryClient]),
+  );
+  const newAchievements = (achievements.data ? achievements.data.newlyUnlocked : []).filter((t) => !dismissed.includes(t));
   const activeGoals = goals.data?.filter((g) => g.status === 'active').slice(0, 2) ?? [];
 
   const firstName = session?.user.name.split(' ')[0] ?? '';
@@ -51,6 +65,7 @@ export default function Dashboard() {
             void recent.refetch();
             void goals.refetch();
             void suggestion.refetch();
+            void achievements.refetch();
           }}
           tintColor={colors.surface}
         />
@@ -62,6 +77,27 @@ export default function Dashboard() {
           {budget.data ? `Semana ${formatWeekRange(budget.data.weekStart, budget.data.weekEnd)}` : 'Sua semana'}
         </Text>
       </View>
+
+      {newAchievements.length > 0 ? (
+        <Pressable
+          onPress={() => {
+            setDismissed((d) => [...d, ...newAchievements]);
+            router.push('/conquistas');
+          }}
+          style={styles.achievementBanner}
+          accessibilityRole="button">
+          <Text style={styles.achievementEmoji}>🏆</Text>
+          <View style={styles.achievementInfo}>
+            <Text style={styles.achievementTitle}>
+              {newAchievements.length === 1 ? 'Nova conquista!' : `${newAchievements.length} novas conquistas!`}
+            </Text>
+            <Text style={styles.achievementText} numberOfLines={1}>
+              {newAchievements.join(' · ')}
+            </Text>
+          </View>
+          <Text style={styles.achievementArrow}>›</Text>
+        </Pressable>
+      ) : null}
 
       {budget.isPending ? (
         <ActivityIndicator style={styles.loading} color={colors.primary} />
@@ -233,6 +269,23 @@ const styles = StyleSheet.create({
   actionEmoji: { fontSize: 22 },
   actionLabel: { fontSize: 10, fontFamily: fonts.medium, color: colors.textSecondary, textAlign: 'center' },
 
+  achievementBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+    marginHorizontal: 20,
+    padding: 14,
+    borderRadius: radius,
+    backgroundColor: colors.orangeBg,
+    borderWidth: 1,
+    borderColor: colors.orange,
+  },
+  achievementEmoji: { fontSize: 28 },
+  achievementInfo: { flex: 1, minWidth: 0 },
+  achievementTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
+  achievementText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  achievementArrow: { fontSize: 20, color: colors.orange },
   suggestion: { borderRadius: radius, padding: 16, marginHorizontal: 20, marginBottom: 16 },
   suggestionTag: {
     alignSelf: 'flex-start',

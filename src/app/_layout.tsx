@@ -74,6 +74,10 @@ function RootNavigator() {
         <Stack.Screen name="importar" />
         <Stack.Screen name="categorizacao" />
         <Stack.Screen name="sugestao" />
+        <Stack.Screen name="conquistas" />
+        <Stack.Screen name="renda" />
+        <Stack.Screen name="categorias" />
+        <Stack.Screen name="historico" />
       </Stack.Protected>
 
       <Stack.Protected guard={!session} redirectTo="/">

@@ -17,6 +17,8 @@ type SessionContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (data: RegisterData) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Atualiza os dados do usuário na sessão (e no SecureStore) depois de editar o perfil. */
+  updateUser: (user: User) => Promise<void>;
 };
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -101,9 +103,14 @@ export function SessionProvider({ children }: PropsWithChildren) {
     [startSession],
   );
 
+  const updateUser = useCallback(async (user: User) => {
+    setSession((current) => (current ? { ...current, user } : current));
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+  }, []);
+
   const value = useMemo(
-    () => ({ session, isLoading, signIn, signUp, signOut }),
-    [session, isLoading, signIn, signUp, signOut],
+    () => ({ session, isLoading, signIn, signUp, signOut, updateUser }),
+    [session, isLoading, signIn, signUp, signOut, updateUser],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

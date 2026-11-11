@@ -34,3 +34,9 @@ export async function getMe(): Promise<User> {
   const { data } = await api.get<User>('/users/me');
   return data;
 }
+
+/** Atualiza nome e renda semanal (a nova renda vale a partir da semana atual). */
+export async function updateMe(data: { name: string; weeklyIncome: number }): Promise<User> {
+  const { data: user } = await api.put<User>('/users/me', data);
+  return user;
+}

@@ -1,10 +1,13 @@
-// Perfil do protótipo. Por enquanto mostra os dados e permite sair; a edição chega na Sprint 7.
+// Perfil do protótipo (tela 12).
+import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ScreenHeader } from '@/components/screen-header';
 import { colors, fonts, radius } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
+import { achievementKeys, getAchievements } from '@/services/achievements';
 import { showComingSoon } from '@/utils/coming-soon';
 import { formatMoney } from '@/utils/money';
 
@@ -17,8 +20,10 @@ function initials(name: string) {
 
 export default function Perfil() {
   const { session, signOut } = useSession();
+  const achievements = useQuery({ queryKey: achievementKeys.all, queryFn: getAchievements });
   if (!session) return null;
   const { user } = session;
+  const achievementsValue = achievements.data ? `${achievements.data.unlocked}/${achievements.data.total}` : undefined;
 
   return (
     <View style={styles.screen}>
@@ -38,11 +43,17 @@ export default function Perfil() {
             background={colors.greenBg}
             label="Renda semanal"
             value={formatMoney(user.weeklyIncome)}
-            onPress={() => showComingSoon('A edição da renda semanal')}
+            onPress={() => router.push('/renda')}
           />
-          <MenuItem emoji="🏷️" background={colors.primaryLight} label="Categorias personalizadas" onPress={() => showComingSoon('As categorias personalizadas')} />
-          <MenuItem emoji="🏆" background={colors.orangeBg} label="Conquistas" onPress={() => showComingSoon('As conquistas')} />
-          <MenuItem emoji="📊" background={colors.purpleBg} label="Histórico de semanas" onPress={() => showComingSoon('O histórico de semanas')} isLast />
+          <MenuItem emoji="🏷️" background={colors.primaryLight} label="Categorias personalizadas" onPress={() => router.push('/categorias')} />
+          <MenuItem
+            emoji="🏆"
+            background={colors.orangeBg}
+            label="Conquistas"
+            hint={achievementsValue}
+            onPress={() => router.push('/conquistas')}
+          />
+          <MenuItem emoji="📊" background={colors.purpleBg} label="Histórico de semanas" onPress={() => router.push('/historico')} isLast />
         </View>
 
         <View style={styles.card}>
@@ -63,12 +74,14 @@ type MenuItemProps = {
   background: string;
   label: string;
   value?: string;
+  /** Texto pequeno à direita, como o "4/12" das Conquistas no protótipo. */
+  hint?: string;
   onPress: () => void;
   isLast?: boolean;
 };
 
 /** .menu-item do protótipo. */
-function MenuItem({ emoji, background, label, value, onPress, isLast = false }: MenuItemProps) {
+function MenuItem({ emoji, background, label, value, hint, onPress, isLast = false }: MenuItemProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -79,6 +92,7 @@ function MenuItem({ emoji, background, label, value, onPress, isLast = false }: 
       </View>
       <Text style={styles.menuLabel}>{label}</Text>
       {value ? <Text style={styles.menuValue}>{value}</Text> : null}
+      {hint ? <Text style={styles.menuHint}>{hint}</Text> : null}
       <Text style={styles.menuArrow}>›</Text>
     </Pressable>
   );
@@ -116,6 +130,7 @@ const styles = StyleSheet.create({
   menuEmoji: { fontSize: 18 },
   menuLabel: { flex: 1, fontSize: 14, fontFamily: fonts.medium, color: colors.text },
   menuValue: { fontSize: 14, fontFamily: fonts.semibold, color: colors.text, marginRight: 4 },
+  menuHint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted, marginRight: 4 },
   menuArrow: { fontSize: 16, color: colors.textMuted },
   logout: { marginHorizontal: 20, marginTop: 4 },
   footer: { textAlign: 'center', fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 8 },

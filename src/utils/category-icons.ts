@@ -19,7 +19,8 @@ export const UNCATEGORIZED_EMOJI = '❔';
 
 export function categoryEmoji(icon: string | undefined | null): string {
   if (!icon) return UNCATEGORIZED_EMOJI;
-  return EMOJI_BY_ICON[icon] ?? '🏷️';
+  // Padrão: nome de ícone ("utensils"). Personalizada: o próprio emoji ("🏋️").
+  return EMOJI_BY_ICON[icon] ?? (/^[a-z0-9-]+$/i.test(icon) ? '🏷️' : icon);
 }
 
 /** Fundo claro a partir da cor da categoria ("#EF4444" → "#EF44441F", ~12% de opacidade). */

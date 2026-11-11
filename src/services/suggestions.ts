@@ -37,3 +37,8 @@ export async function generateSuggestion(): Promise<SuggestionBatch> {
 export async function sendSuggestionFeedback(id: string, useful: boolean): Promise<void> {
   await api.patch(`/suggestions/${id}/feedback`, { useful });
 }
+
+/** A pessoa abriu a análise: marca como lida (conta para a conquista "Conselheiro"). */
+export async function markSuggestionRead(id: string): Promise<void> {
+  await api.post(`/suggestions/${id}/read`);
+}
