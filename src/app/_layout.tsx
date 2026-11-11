@@ -71,6 +71,7 @@ function RootNavigator() {
         <Stack.Screen name="transacao/nova" />
         <Stack.Screen name="meta/nova" />
         <Stack.Screen name="meta/[id]" />
+        <Stack.Screen name="importar" />
       </Stack.Protected>
 
       <Stack.Protected guard={!session} redirectTo="/">

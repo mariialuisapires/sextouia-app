@@ -18,7 +18,14 @@ export function todayIso(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-function addDays(iso: string, days: number): string {
+/** Segunda-feira da semana da data (semana do app: segunda a domingo). */
+export function weekStartOf(iso: string): string {
+  const d = fromIsoDate(iso);
+  const daysSinceMonday = (d.getDay() + 6) % 7; // getDay: domingo = 0
+  return addDays(iso, -daysSinceMonday);
+}
+
+export function addDays(iso: string, days: number): string {
   const { year, month, day } = parse(iso);
   const d = new Date(year, month - 1, day + days);
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

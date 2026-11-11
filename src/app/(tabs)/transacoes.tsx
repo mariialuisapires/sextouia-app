@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -7,7 +7,7 @@ import { ScreenHeader } from '@/components/screen-header';
 import { TransactionItem } from '@/components/transaction-item';
 import { colors, fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
-import { budgetKeys, getCurrentBudget } from '@/services/budgets';
+import { budgetKeys } from '@/services/budgets';
 import { goalKeys } from '@/services/goals';
 import {
   deleteTransaction,
@@ -16,7 +16,7 @@ import {
   type Transaction,
   type TransactionFilter,
 } from '@/services/transactions';
-import { formatWeekRange } from '@/utils/date';
+import { addDays, formatWeekRange, todayIso, weekStartOf } from '@/utils/date';
 
 type Chip = 'all' | 'expense' | 'income' | 'uncategorized';
 
@@ -27,24 +27,40 @@ const CHIPS: { key: Chip; label: string }[] = [
   { key: 'uncategorized', label: 'Não categoriz.' },
 ];
 
+type Params = { semana?: string; filtro?: string };
+
 export default function Transacoes() {
   const queryClient = useQueryClient();
-  const [chip, setChip] = useState<Chip>('all');
+  const params = useLocalSearchParams<Params>();
+  const currentWeek = weekStartOf(todayIso());
 
-  // A lista mostra a semana atual (segunda a domingo), como no protótipo.
-  const budget = useQuery({ queryKey: budgetKeys.current, queryFn: getCurrentBudget });
+  // A lista mostra uma semana (segunda a domingo), como no protótipo; dá para voltar às anteriores.
+  const [week, setWeek] = useState(params.semana ?? currentWeek);
+  const [chip, setChip] = useState<Chip>(params.filtro === 'uncategorized' ? 'uncategorized' : 'all');
+
+  // Chegar nesta aba com ?semana=... ou ?filtro=... (ex.: depois de importar um extrato) troca a semana/filtro.
+  // Ajuste de estado durante a renderização, no padrão recomendado pelo React (sem useEffect).
+  const [lastParams, setLastParams] = useState<Params>({ semana: params.semana, filtro: params.filtro });
+  if (params.semana !== lastParams.semana || params.filtro !== lastParams.filtro) {
+    setLastParams({ semana: params.semana, filtro: params.filtro });
+    if (params.semana) {
+      setWeek(params.semana);
+      setChip('all');
+    }
+    if (params.filtro === 'uncategorized') setChip('uncategorized');
+  }
+
+  // "Não categoriz." é uma lista do que falta revisar: mostra todas as semanas.
+  const allWeeks = chip === 'uncategorized';
+  const weekEnd = addDays(week, 6);
 
   const filter: TransactionFilter = {
-    from: budget.data?.weekStart,
-    to: budget.data?.weekEnd,
+    from: allWeeks ? undefined : week,
+    to: allWeeks ? undefined : weekEnd,
     type: chip === 'expense' || chip === 'income' ? chip : undefined,
-    uncategorized: chip === 'uncategorized' ? true : undefined,
+    uncategorized: allWeeks ? true : undefined,
   };
-  const list = useQuery({
-    queryKey: transactionKeys.list(filter),
-    queryFn: () => getTransactions(filter),
-    enabled: !!budget.data,
-  });
+  const list = useQuery({ queryKey: transactionKeys.list(filter), queryFn: () => getTransactions(filter) });
 
   const remove = useMutation({
     mutationFn: deleteTransaction,
@@ -67,12 +83,25 @@ export default function Transacoes() {
     ]);
   }
 
-  const subtitle = budget.data ? `Semana ${formatWeekRange(budget.data.weekStart, budget.data.weekEnd)}` : undefined;
-  const error = budget.error ?? list.error;
+  const isCurrentWeek = week === currentWeek;
+  const weekLabel = allWeeks
+    ? 'Todas as semanas'
+    : `${isCurrentWeek ? 'Esta semana' : 'Semana'} · ${formatWeekRange(week, weekEnd)}`;
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Transações" subtitle={subtitle} />
+      <ScreenHeader title="Transações" />
+
+      <View style={styles.weekRow}>
+        <WeekArrow label="‹" hint="Semana anterior" disabled={allWeeks} onPress={() => setWeek(addDays(week, -7))} />
+        <Text style={styles.weekLabel}>{weekLabel}</Text>
+        <WeekArrow
+          label="›"
+          hint="Próxima semana"
+          disabled={allWeeks || week >= currentWeek}
+          onPress={() => setWeek(addDays(week, 7))}
+        />
+      </View>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
         {CHIPS.map((c) => {
@@ -93,22 +122,15 @@ export default function Transacoes() {
       <ScrollView
         contentContainerStyle={styles.content}
         refreshControl={
-          <RefreshControl
-            refreshing={list.isRefetching || budget.isRefetching}
-            onRefresh={() => {
-              void budget.refetch();
-              void list.refetch();
-            }}
-            tintColor={colors.primary}
-          />
+          <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />
         }>
-        {error ? (
-          <Text style={styles.errorText}>{getErrorMessage(error)}</Text>
+        {list.isError ? (
+          <Text style={styles.errorText}>{getErrorMessage(list.error)}</Text>
         ) : !list.data ? (
           <ActivityIndicator style={styles.loading} color={colors.primary} />
         ) : list.data.length === 0 ? (
           <View style={styles.card}>
-            <Text style={styles.empty}>Nenhuma transação {chipEmptyText(chip)} nesta semana.</Text>
+            <Text style={styles.empty}>{emptyText(chip)}</Text>
           </View>
         ) : (
           <>
@@ -131,21 +153,56 @@ export default function Transacoes() {
   );
 }
 
-function chipEmptyText(chip: Chip) {
+function WeekArrow({ label, hint, disabled, onPress }: { label: string; hint: string; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={8}
+      style={[styles.weekArrow, disabled && styles.weekArrowDisabled]}
+      accessibilityRole="button"
+      accessibilityLabel={hint}>
+      <Text style={styles.weekArrowText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function emptyText(chip: Chip) {
   switch (chip) {
     case 'expense':
-      return 'de despesa';
+      return 'Nenhuma despesa nesta semana.';
     case 'income':
-      return 'de receita';
+      return 'Nenhuma receita nesta semana.';
     case 'uncategorized':
-      return 'sem categoria';
+      return 'Nenhuma transação sem categoria. 🎉';
     default:
-      return '';
+      return 'Nenhuma transação nesta semana.';
   }
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
+  weekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    marginTop: -8,
+    marginBottom: 14,
+  },
+  weekLabel: { flex: 1, textAlign: 'center', fontSize: 13, fontFamily: fonts.semibold, color: colors.textSecondary },
+  weekArrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  weekArrowDisabled: { opacity: 0.35 },
+  weekArrowText: { fontSize: 18, lineHeight: 20, fontFamily: fonts.bold, color: colors.primary },
   chipsScroll: { flexGrow: 0 },
   chips: { gap: 8, paddingHorizontal: 20, marginBottom: 14 },
   chip: {

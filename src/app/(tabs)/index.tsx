@@ -75,7 +75,7 @@ export default function Dashboard() {
       {/* .actions */}
       <View style={styles.actions}>
         <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => router.push('/transacao/nova')} />
-        <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => showComingSoon('A importação de extratos')} />
+        <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => router.push('/importar')} />
         <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => showComingSoon('As dicas da IA')} />
         <QuickAction emoji="🎯" label="Metas" background={colors.orangeBg} onPress={() => router.navigate('/metas')} />
       </View>
