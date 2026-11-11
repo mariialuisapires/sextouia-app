@@ -12,7 +12,7 @@ import { TextField } from '@/components/text-field';
 import { colors, fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
-import { depositToGoal, getGoal, goalKeys, type Goal } from '@/services/goals';
+import { deleteGoal, depositToGoal, getGoal, goalKeys, type Goal } from '@/services/goals';
 import { transactionKeys } from '@/services/transactions';
 import { formatFullDate } from '@/utils/date';
 import { formatMoney, parseMoney } from '@/utils/money';
@@ -41,6 +41,42 @@ export default function MetaDetalhe() {
     },
     onError: (e) => setError(getErrorMessage(e)),
   });
+
+  const remove = useMutation({
+    mutationFn: (keepTransactions: boolean) => deleteGoal(id, keepTransactions),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: goalKeys.detail(id) });
+      void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+      if (router.canGoBack()) router.back();
+      else router.replace('/metas');
+    },
+    onError: (e) => Alert.alert('Não foi possível apagar', getErrorMessage(e)),
+  });
+
+  function confirmDelete(g: Goal) {
+    if (g.currentAmount <= 0) {
+      Alert.alert('Apagar meta', `Apagar a meta "${g.title}"?`, [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Apagar', style: 'destructive', onPress: () => remove.mutate(false) },
+      ]);
+      return;
+    }
+
+    // Os aportes viraram despesas nas semanas em que foram feitos: a pessoa decide o que fazer com eles.
+    Alert.alert(
+      'Apagar meta',
+      `Você já guardou ${formatMoney(g.currentAmount)} em "${g.title}".\n\n` +
+        'Devolver ao saldo: apaga os lançamentos dos aportes e o valor volta para o saldo das semanas.\n\n' +
+        'Manter como gasto: os lançamentos continuam como despesas comuns.',
+      [
+        { text: 'Devolver ao saldo', style: 'destructive', onPress: () => remove.mutate(false) },
+        { text: 'Manter como gasto', onPress: () => remove.mutate(true) },
+        { text: 'Cancelar', style: 'cancel' },
+      ],
+    );
+  }
 
   function handleDeposit() {
     const value = parseMoney(amount);
@@ -118,6 +154,7 @@ export default function MetaDetalhe() {
             onPress={() => router.push({ pathname: '/meta/nova', params: { id: g.id } })}
           />
         ) : null}
+        <Button title="Apagar meta" variant="danger" onPress={() => confirmDelete(g)} loading={remove.isPending} />
       </KeyboardScreen>
     </View>
   );

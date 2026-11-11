@@ -59,6 +59,14 @@ export async function updateGoal(id: string, input: GoalInput): Promise<Goal> {
   return data;
 }
 
+/**
+ * Apaga a meta. keepTransactions=false devolve o que foi guardado ao saldo das semanas
+ * (apaga as despesas dos aportes); true mantém essas despesas como gastos comuns.
+ */
+export async function deleteGoal(id: string, keepTransactions: boolean): Promise<void> {
+  await api.delete(`/goals/${id}`, { params: { keepTransactions } });
+}
+
 export async function depositToGoal(id: string, amount: number): Promise<Goal> {
   const { data } = await api.post<Goal>(`/goals/${id}/deposit`, { amount });
   return data;
