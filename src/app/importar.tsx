@@ -11,7 +11,13 @@ import { Button } from '@/components/button';
 import { colors, fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
-import { categorizeTransactions, importStatement, type CategorizeResult, type ImportResult } from '@/services/imports';
+import {
+  categorizeKeys,
+  categorizeTransactions,
+  importStatement,
+  type CategorizeResult,
+  type ImportResult,
+} from '@/services/imports';
 import { transactionKeys } from '@/services/transactions';
 import { formatShortDate, weekStartOf } from '@/utils/date';
 
@@ -54,6 +60,12 @@ export default function Importar() {
       setOutcome({ fileName: file.name, imported, categorized });
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+
+      // Como no protótipo: depois de importar, abre a revisão das categorias.
+      if (imported.imported > 0) {
+        queryClient.setQueryData(categorizeKeys.last, categorized);
+        router.push('/categorizacao');
+      }
     } catch (e) {
       setError(getErrorMessage(e));
     } finally {
@@ -169,12 +181,8 @@ function ImportSummary({ outcome }: { outcome: Outcome }) {
             onPress={() => router.navigate({ pathname: '/transacoes', params: { semana: weekStartOf(r.to!) } })}
           />
         ) : null}
-        {categorized !== null && categorized.remaining > 0 ? (
-          <Button
-            title={`Ver sem categoria (${categorized.remaining})`}
-            variant="outline"
-            onPress={() => router.navigate({ pathname: '/transacoes', params: { filtro: 'uncategorized' } })}
-          />
+        {categorized !== null ? (
+          <Button title="Revisar categorias" variant="outline" onPress={() => router.push('/categorizacao')} />
         ) : null}
       </View>
     </View>

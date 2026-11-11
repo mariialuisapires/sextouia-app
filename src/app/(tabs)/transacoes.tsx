@@ -145,6 +145,11 @@ export default function Transacoes() {
                 />
               ))}
             </View>
+            {allWeeks ? (
+              <Text style={styles.reviewLink} onPress={() => router.push('/categorizacao')}>
+                🤖 Revisar e categorizar com a IA →
+              </Text>
+            ) : null}
             <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
           </>
         )}
@@ -230,5 +235,6 @@ const styles = StyleSheet.create({
   },
   empty: { fontSize: 13, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center', paddingVertical: 20 },
   hint: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center' },
+  reviewLink: { fontSize: 13, fontFamily: fonts.semibold, color: colors.purple, textAlign: 'center', marginBottom: 10 },
   errorText: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', margin: 20 },
 });

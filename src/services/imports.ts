@@ -10,11 +10,19 @@ export type ImportResult = {
   to: string | null;
 };
 
+/** Quem escolheu a categoria: a IA (Claude), as regras de palavras-chave ou a pessoa (ao editar). */
+export type CategorySource = 'ai' | 'rules' | 'manual';
+
+export type CategorizedTransaction = { transaction: Transaction; source: CategorySource };
+
 export type CategorizeResult = {
   categorized: number;
   remaining: number;
-  transactions: Transaction[];
+  transactions: CategorizedTransaction[];
 };
+
+/** Resultado da última categorização, guardado no cache para a tela Categorização. */
+export const categorizeKeys = { last: ['categorize', 'last'] as const };
 
 export type StatementFile = { uri: string; name: string; mimeType?: string };
 

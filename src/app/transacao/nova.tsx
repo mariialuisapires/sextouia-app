@@ -16,6 +16,7 @@ import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { getCategories } from '@/services/categories';
 import { goalKeys } from '@/services/goals';
+import { categorizeKeys, type CategorizeResult } from '@/services/imports';
 import {
   createTransaction,
   deleteTransaction,
@@ -168,7 +169,20 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   const save = useMutation({
     mutationFn: (input: TransactionInput) =>
       transactionId !== undefined ? updateTransaction(transactionId, input) : createTransaction(input),
-    onSuccess: refreshAndClose,
+    onSuccess: (saved) => {
+      // Se veio da tela Categorização, a correção aparece lá na hora (marcada como "você").
+      queryClient.setQueryData<CategorizeResult | null>(categorizeKeys.last, (old) =>
+        old
+          ? {
+              ...old,
+              transactions: old.transactions.map((c) =>
+                c.transaction.id === saved.id ? { transaction: saved, source: 'manual' } : c,
+              ),
+            }
+          : old,
+      );
+      refreshAndClose();
+    },
   });
 
   const remove = useMutation({

@@ -13,8 +13,8 @@ import { useLightStatusBar } from '@/hooks/use-light-status-bar';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getCurrentBudget, type Budget } from '@/services/budgets';
 import { getGoals, goalKeys } from '@/services/goals';
+import { getCurrentSuggestion, suggestionKeys } from '@/services/suggestions';
 import { getTransactions, transactionKeys } from '@/services/transactions';
-import { showComingSoon } from '@/utils/coming-soon';
 import { formatWeekRange } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
 
@@ -33,6 +33,7 @@ export default function Dashboard() {
   });
 
   const goals = useQuery({ queryKey: goalKeys.list, queryFn: getGoals });
+  const suggestion = useQuery({ queryKey: suggestionKeys.current, queryFn: getCurrentSuggestion });
   const activeGoals = goals.data?.filter((g) => g.status === 'active').slice(0, 2) ?? [];
 
   const firstName = session?.user.name.split(' ')[0] ?? '';
@@ -49,6 +50,7 @@ export default function Dashboard() {
             void budget.refetch();
             void recent.refetch();
             void goals.refetch();
+            void suggestion.refetch();
           }}
           tintColor={colors.surface}
         />
@@ -76,9 +78,36 @@ export default function Dashboard() {
       <View style={styles.actions}>
         <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => router.push('/transacao/nova')} />
         <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => router.push('/importar')} />
-        <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => showComingSoon('As dicas da IA')} />
+        <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => router.push('/sugestao')} />
         <QuickAction emoji="🎯" label="Metas" background={colors.orangeBg} onPress={() => router.navigate('/metas')} />
       </View>
+
+      {/* .suggestion do protótipo: abre a análise completa */}
+      <Pressable
+        onPress={() => router.push('/sugestao')}
+        style={({ pressed }) => [pressed && styles.pressed]}
+        accessibilityRole="button">
+        <LinearGradient
+          colors={[colors.purpleBg, colors.primaryLight]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.suggestion}>
+          <View style={styles.suggestionTag}>
+            <Text style={styles.suggestionTagText}>✨ Sugestão da IA</Text>
+          </View>
+          {suggestion.data ? (
+            <>
+              <Text style={styles.suggestionTitle}>{suggestion.data.headline.title}</Text>
+              <Text style={styles.suggestionText}>{suggestion.data.headline.text} Toque para ver as dicas.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.suggestionTitle}>Peça a análise da sua semana</Text>
+              <Text style={styles.suggestionText}>A IA olha seus gastos e sugere onde dá para economizar até domingo.</Text>
+            </>
+          )}
+        </LinearGradient>
+      </Pressable>
 
       <View style={styles.sectionTitle}>
         <Text style={styles.sectionHeading}>Transações recentes</Text>
@@ -203,6 +232,19 @@ const styles = StyleSheet.create({
   actionIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actionEmoji: { fontSize: 22 },
   actionLabel: { fontSize: 10, fontFamily: fonts.medium, color: colors.textSecondary, textAlign: 'center' },
+
+  suggestion: { borderRadius: radius, padding: 16, marginHorizontal: 20, marginBottom: 16 },
+  suggestionTag: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(139,92,246,0.15)',
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    borderRadius: 20,
+    marginBottom: 8,
+  },
+  suggestionTagText: { fontSize: 10, fontFamily: fonts.bold, color: colors.purple },
+  suggestionTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text, marginBottom: 4 },
+  suggestionText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 18 },
 
   sectionTitle: {
     flexDirection: 'row',
