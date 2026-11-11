@@ -13,9 +13,13 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { SessionProvider, useSession } from '@/contexts/session';
+import { warmUpApi } from '@/services/api';
 
 // Mantém a splash até carregar a fonte e saber se há sessão salva (evita piscar a tela de login).
 void SplashScreen.preventAutoHideAsync();
+
+// Acorda o servidor gratuito do Render enquanto a splash aparece.
+warmUpApi();
 
 // No celular não existe "foco da janela": avisamos o React Query quando o app volta para a frente,
 // para ele recarregar os dados (ex.: depois de lançar algo pelo Scalar).

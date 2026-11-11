@@ -7,10 +7,21 @@ if (!baseURL) {
   console.warn('EXPO_PUBLIC_API_URL não definida: crie mobile/.env a partir de .env.example.');
 }
 
+// 60s: no plano gratuito do Render o servidor "dorme" sem uso e leva até ~1 minuto para acordar.
 export const api = create({
   baseURL,
-  timeout: 10000,
+  timeout: 60000,
 });
+
+/**
+ * Acorda a API assim que o app abre (rota /health, sem login), para o servidor gratuito do Render
+ * já estar de pé quando a pessoa terminar de digitar o login. Falha em silêncio.
+ */
+export function warmUpApi() {
+  if (!baseURL) return;
+  const healthUrl = baseURL.replace(/\/api\/?$/, '') + '/health';
+  fetch(healthUrl).catch(() => {});
+}
 
 let onUnauthorized: (() => void) | null = null;
 
@@ -45,7 +56,10 @@ type ProblemDetails = { title?: string; detail?: string; errors?: Record<string,
 export function getErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
     if (!error.response) {
-      return 'Sem conexão com a API. Confira se ela está rodando e se o celular está no mesmo Wi-Fi do computador.';
+      if (error.code === 'ECONNABORTED') {
+        return 'O servidor demorou para responder (ele pode estar acordando). Tente de novo em instantes.';
+      }
+      return 'Sem conexão com a API. Confira sua internet (ou, em desenvolvimento, se a API está rodando no mesmo Wi-Fi).';
     }
     const data = error.response.data as ProblemDetails | undefined;
     const firstValidationError = data?.errors ? Object.values(data.errors).flat()[0] : undefined;
