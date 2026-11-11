@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -112,11 +113,12 @@ export default function Transacoes() {
                   key={t.id}
                   transaction={t}
                   isLast={i === list.data.length - 1}
+                  onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
                   onLongPress={() => confirmDelete(t)}
                 />
               ))}
             </View>
-            <Text style={styles.hint}>Toque e segure uma transação para excluir.</Text>
+            <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
           </>
         )}
       </ScrollView>

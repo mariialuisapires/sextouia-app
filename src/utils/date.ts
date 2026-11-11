@@ -37,6 +37,29 @@ export function formatShortDate(iso: string): string {
   return `${pad(day)}/${pad(month)}`;
 }
 
+/** Date (horário local) → "AAAA-MM-DD". */
+export function toIsoDate(date: Date): string {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "AAAA-MM-DD" → Date ao meio-dia local (meio-dia evita escorregar de dia em mudanças de fuso). */
+export function fromIsoDate(iso: string): Date {
+  const { year, month, day } = parse(iso);
+  return new Date(year, month - 1, day, 12);
+}
+
+/** "2026-11-11" → "11/11/2026" */
+export function formatFullDate(iso: string): string {
+  const { year, month, day } = parse(iso);
+  return `${pad(day)}/${pad(month)}/${year}`;
+}
+
+/** "2026-12-20" ou "2026-08-03T14:00:00" → "Dez/2026" */
+export function formatMonthYear(isoDateOrDateTime: string): string {
+  const { year, month } = parse(isoDateOrDateTime.slice(0, 10));
+  return `${MONTHS[month - 1]}/${year}`;
+}
+
 /** "Hoje", "Ontem" ou "03/11". */
 export function formatRelativeDay(iso: string): string {
   const today = todayIso();

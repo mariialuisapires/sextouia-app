@@ -36,10 +36,16 @@ export type TransactionInput = {
 export const transactionKeys = {
   all: ['transactions'] as const,
   list: (filter: TransactionFilter) => ['transactions', 'list', filter] as const,
+  detail: (id: string) => ['transactions', 'detail', id] as const,
 };
 
 export async function getTransactions(filter: TransactionFilter = {}): Promise<Transaction[]> {
   const { data } = await api.get<Transaction[]>('/transactions', { params: filter });
+  return data;
+}
+
+export async function getTransaction(id: string): Promise<Transaction> {
+  const { data } = await api.get<Transaction>(`/transactions/${id}`);
   return data;
 }
 

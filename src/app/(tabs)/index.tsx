@@ -5,12 +5,14 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { GoalItem } from '@/components/goal-item';
 import { TransactionItem } from '@/components/transaction-item';
 import { colors, fonts, radius } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { useLightStatusBar } from '@/hooks/use-light-status-bar';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getCurrentBudget, type Budget } from '@/services/budgets';
+import { getGoals, goalKeys } from '@/services/goals';
 import { getTransactions, transactionKeys } from '@/services/transactions';
 import { showComingSoon } from '@/utils/coming-soon';
 import { formatWeekRange } from '@/utils/date';
@@ -30,8 +32,11 @@ export default function Dashboard() {
     queryFn: () => getTransactions(RECENT_FILTER),
   });
 
+  const goals = useQuery({ queryKey: goalKeys.list, queryFn: getGoals });
+  const activeGoals = goals.data?.filter((g) => g.status === 'active').slice(0, 2) ?? [];
+
   const firstName = session?.user.name.split(' ')[0] ?? '';
-  const refreshing = budget.isRefetching || recent.isRefetching;
+  const refreshing = budget.isRefetching || recent.isRefetching || goals.isRefetching;
 
   return (
     <ScrollView
@@ -43,6 +48,7 @@ export default function Dashboard() {
           onRefresh={() => {
             void budget.refetch();
             void recent.refetch();
+            void goals.refetch();
           }}
           tintColor={colors.surface}
         />
@@ -68,7 +74,7 @@ export default function Dashboard() {
 
       {/* .actions */}
       <View style={styles.actions}>
-        <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => showComingSoon('O cadastro de transações pelo app')} />
+        <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => router.push('/transacao/nova')} />
         <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => showComingSoon('A importação de extratos')} />
         <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => showComingSoon('As dicas da IA')} />
         <QuickAction emoji="🎯" label="Metas" background={colors.orangeBg} onPress={() => router.navigate('/metas')} />
@@ -82,7 +88,7 @@ export default function Dashboard() {
       </View>
       <View style={styles.card}>
         {recent.isPending ? (
-          <ActivityIndicator color={colors.primary} />
+          <ActivityIndicator color={colors.primary} style={styles.cardLoading} />
         ) : recent.isError ? (
           <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
         ) : recent.data.length === 0 ? (
@@ -93,7 +99,35 @@ export default function Dashboard() {
               key={t.id}
               transaction={t}
               isLast={i === recent.data.length - 1}
-              onPress={() => router.navigate('/transacoes')}
+              onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
+            />
+          ))
+        )}
+      </View>
+
+      <View style={[styles.sectionTitle, styles.sectionSpacing]}>
+        <Text style={styles.sectionHeading}>Metas ativas</Text>
+        <Text style={styles.sectionLink} onPress={() => router.navigate('/metas')}>
+          Ver todas →
+        </Text>
+      </View>
+      <View style={styles.card}>
+        {goals.isPending ? (
+          <ActivityIndicator color={colors.primary} style={styles.cardLoading} />
+        ) : goals.isError ? (
+          <Text style={styles.errorText}>{getErrorMessage(goals.error)}</Text>
+        ) : activeGoals.length === 0 ? (
+          <Text style={styles.empty} onPress={() => router.push('/meta/nova')}>
+            Nenhuma meta ativa. <Text style={styles.sectionLink}>Criar meta →</Text>
+          </Text>
+        ) : (
+          activeGoals.map((g, i) => (
+            <GoalItem
+              key={g.id}
+              goal={g}
+              index={i}
+              isLast={i === activeGoals.length - 1}
+              onPress={() => router.push({ pathname: '/meta/[id]', params: { id: g.id } })}
             />
           ))
         )}
@@ -177,6 +211,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 10,
   },
+  sectionSpacing: { marginTop: 4 },
+  cardLoading: { paddingVertical: 16 },
   sectionHeading: { fontSize: 15, fontFamily: fonts.bold, color: colors.text },
   sectionLink: { fontSize: 12, fontFamily: fonts.semibold, color: colors.primary },
 

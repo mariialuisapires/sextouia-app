@@ -68,6 +68,9 @@ function RootNavigator() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={!!session} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="transacao/nova" />
+        <Stack.Screen name="meta/nova" />
+        <Stack.Screen name="meta/[id]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!session} redirectTo="/">
