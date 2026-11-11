@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { colors, radius } from '@/constants/theme';
+import { colors, fonts, radiusSm } from '@/constants/theme';
 
 type Props = TextInputProps & {
   label: string;
@@ -9,11 +9,12 @@ type Props = TextInputProps & {
   ref?: Ref<TextInputInstance>;
 };
 
+/** .form-label + .form-input do protótipo. */
 export function TextField({ label, error, style, onFocus, onBlur, ref, ...props }: Props) {
   const [focused, setFocused] = useState(false);
 
   return (
-    <View style={styles.field}>
+    <View>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         ref={ref}
@@ -35,19 +36,19 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...props 
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 6 },
-  label: { fontSize: 14, fontWeight: '500', color: colors.textSecondary },
+  label: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textSecondary, marginBottom: 6 },
   input: {
-    height: 50,
-    paddingHorizontal: 14,
-    fontSize: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    fontSize: 15,
+    fontFamily: fonts.regular,
     color: colors.text,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.border,
-    borderRadius: radius,
+    borderRadius: radiusSm,
   },
   inputFocused: { borderColor: colors.primary },
   inputError: { borderColor: colors.red },
-  error: { fontSize: 13, color: colors.red },
+  error: { fontSize: 12, fontFamily: fonts.medium, color: colors.red, marginTop: 6 },
 });

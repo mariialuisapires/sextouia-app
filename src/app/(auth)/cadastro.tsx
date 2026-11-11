@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, type TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { FormScreen } from '@/components/form-screen';
+import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TextField } from '@/components/text-field';
-import { colors } from '@/constants/theme';
+import { colors, fonts } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { getErrorMessage } from '@/services/api';
 import { parseMoney } from '@/utils/money';
@@ -15,6 +16,7 @@ type FieldErrors = Partial<Record<Field, string>>;
 
 export default function Cadastro() {
   const { signUp } = useSession();
+  const insets = useSafeAreaInsets();
   const emailRef = useRef<TextInputInstance>(null);
   const passwordRef = useRef<TextInputInstance>(null);
   const incomeRef = useRef<TextInputInstance>(null);
@@ -32,8 +34,7 @@ export default function Cadastro() {
     if (!name.trim()) errors.name = 'Informe seu nome.';
     if (!/^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/.test(email.trim())) errors.email = 'E-mail inválido.';
     if (password.length < 8) errors.password = 'A senha precisa ter pelo menos 8 caracteres.';
-    const weeklyIncome = parseMoney(income);
-    if (!(weeklyIncome > 0)) errors.weeklyIncome = 'Informe quanto você recebe por semana (maior que zero).';
+    if (!(parseMoney(income) > 0)) errors.weeklyIncome = 'Informe quanto você recebe por semana (maior que zero).';
     return errors;
   }
 
@@ -53,74 +54,103 @@ export default function Cadastro() {
     }
   }
 
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/login');
+  }
+
   return (
-    <FormScreen title="Criar conta" subtitle="Leva menos de um minuto.">
-      <TextField
-        label="Nome"
-        value={name}
-        onChangeText={setName}
-        placeholder="Como quer ser chamada(o)?"
-        autoComplete="name"
-        textContentType="name"
-        returnKeyType="next"
-        onSubmitEditing={() => emailRef.current?.focus()}
-        error={fieldErrors.name}
-      />
-      <TextField
-        ref={emailRef}
-        label="E-mail"
-        value={email}
-        onChangeText={setEmail}
-        placeholder="voce@exemplo.com"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        returnKeyType="next"
-        onSubmitEditing={() => passwordRef.current?.focus()}
-        error={fieldErrors.email}
-      />
-      <TextField
-        ref={passwordRef}
-        label="Senha"
-        value={password}
-        onChangeText={setPassword}
-        placeholder="Mínimo de 8 caracteres"
-        secureTextEntry
-        autoComplete="new-password"
-        textContentType="newPassword"
-        returnKeyType="next"
-        onSubmitEditing={() => incomeRef.current?.focus()}
-        error={fieldErrors.password}
-      />
-      <TextField
-        ref={incomeRef}
-        label="Renda semanal (R$)"
-        value={income}
-        onChangeText={setIncome}
-        placeholder="Ex.: 350,00"
-        keyboardType="decimal-pad"
-        error={fieldErrors.weeklyIncome}
-      />
-      <Text style={styles.hint}>É a base do seu orçamento de cada semana. Dá para mudar depois no Perfil.</Text>
+    <KeyboardScreen contentStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
+      <View style={styles.backRow}>
+        <Pressable onPress={goBack} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Voltar">
+          <Text style={styles.backArrow}>←</Text>
+        </Pressable>
+        <Text style={styles.backTitle}>Criar Conta</Text>
+      </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      <Text style={styles.flowLabel}>Passo 1 de 1</Text>
 
-      <Button title="Criar conta" onPress={handleSubmit} loading={loading} />
+      <View style={styles.form}>
+        <TextField
+          label="Nome completo"
+          value={name}
+          onChangeText={setName}
+          placeholder="Maria Silva"
+          autoComplete="name"
+          textContentType="name"
+          returnKeyType="next"
+          onSubmitEditing={() => emailRef.current?.focus()}
+          error={fieldErrors.name}
+        />
+        <TextField
+          ref={emailRef}
+          label="E-mail"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="maria@email.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+          error={fieldErrors.email}
+        />
+        <TextField
+          ref={passwordRef}
+          label="Senha"
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Mínimo 8 caracteres"
+          secureTextEntry
+          autoComplete="new-password"
+          textContentType="newPassword"
+          returnKeyType="next"
+          onSubmitEditing={() => incomeRef.current?.focus()}
+          error={fieldErrors.password}
+        />
+        <TextField
+          ref={incomeRef}
+          label="Renda semanal (R$)"
+          value={income}
+          onChangeText={setIncome}
+          placeholder="500,00"
+          keyboardType="decimal-pad"
+          error={fieldErrors.weeklyIncome}
+        />
 
-      <Text style={styles.footer}>
-        Já tem conta?{' '}
-        <Text style={styles.link} onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}>
-          Entrar
-        </Text>
-      </Text>
-    </FormScreen>
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        <Button title="Criar minha conta" onPress={handleSubmit} loading={loading} />
+      </View>
+    </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  hint: { color: colors.textMuted, fontSize: 13, marginTop: -8 },
-  error: { color: colors.red, fontSize: 14 },
-  footer: { textAlign: 'center', color: colors.textSecondary, fontSize: 15, marginTop: 8 },
-  link: { color: colors.primary, fontWeight: '600' },
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 20 },
+  backButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  backArrow: { fontSize: 18, color: colors.text },
+  backTitle: { fontSize: 17, fontFamily: fonts.bold, color: colors.text },
+  flowLabel: {
+    textAlign: 'center',
+    fontSize: 11,
+    fontFamily: fonts.semibold,
+    color: colors.textMuted,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginTop: 16,
+    marginBottom: 6,
+  },
+  form: { paddingHorizontal: 20, paddingVertical: 8, gap: 16 },
+  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
 });

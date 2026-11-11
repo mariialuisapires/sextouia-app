@@ -1,63 +1,196 @@
-// Sprint 2: Início provisório que mostra a sessão funcionando. Na Sprint 3 vira o Dashboard.
 import { useQuery } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { colors, radius } from '@/constants/theme';
+import { TransactionItem } from '@/components/transaction-item';
+import { colors, fonts, radius } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
+import { useLightStatusBar } from '@/hooks/use-light-status-bar';
 import { getErrorMessage } from '@/services/api';
-import { getCategories } from '@/services/categories';
+import { budgetKeys, getCurrentBudget, type Budget } from '@/services/budgets';
+import { getTransactions, transactionKeys } from '@/services/transactions';
+import { showComingSoon } from '@/utils/coming-soon';
+import { formatWeekRange } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
 
-export default function Home() {
-  const { session, signOut } = useSession();
-  const categories = useQuery({ queryKey: ['categories'], queryFn: getCategories });
+const RECENT_FILTER = { limit: 3 };
+const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 
-  if (!session) return null;
-  const { user } = session;
-  const firstName = user.name.split(' ')[0];
+export default function Dashboard() {
+  const { session } = useSession();
+  const insets = useSafeAreaInsets();
+  useLightStatusBar();
+
+  const budget = useQuery({ queryKey: budgetKeys.current, queryFn: getCurrentBudget });
+  const recent = useQuery({
+    queryKey: transactionKeys.list(RECENT_FILTER),
+    queryFn: () => getTransactions(RECENT_FILTER),
+  });
+
+  const firstName = session?.user.name.split(' ')[0] ?? '';
+  const refreshing = budget.isRefetching || recent.isRefetching;
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: 'Início' }} />
-
-      <Text style={styles.greeting}>Olá, {firstName}!</Text>
-      <Text style={styles.subtitle}>Você está logada(o) como {user.email}.</Text>
-
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>Renda semanal</Text>
-        <Text style={styles.cardValue}>{formatMoney(user.weeklyIncome)}</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardLabel}>Categorias disponíveis (rota protegida por JWT)</Text>
-        <Text style={styles.cardValue}>
-          {categories.isPending
-            ? '…'
-            : categories.isError
-              ? getErrorMessage(categories.error)
-              : categories.data.length}
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => {
+            void budget.refetch();
+            void recent.refetch();
+          }}
+          tintColor={colors.surface}
+        />
+      }>
+      {/* .header.hero */}
+      <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
+        <Text style={styles.greeting}>Olá, {firstName} 👋</Text>
+        <Text style={styles.week}>
+          {budget.data ? `Semana ${formatWeekRange(budget.data.weekStart, budget.data.weekEnd)}` : 'Sua semana'}
         </Text>
       </View>
 
-      <Button title="Sair" variant="outline" onPress={() => void signOut()} />
+      {budget.isPending ? (
+        <ActivityIndicator style={styles.loading} color={colors.primary} />
+      ) : budget.isError ? (
+        <View style={[styles.card, styles.errorCard]}>
+          <Text style={styles.errorText}>{getErrorMessage(budget.error)}</Text>
+          <Button title="Tentar de novo" variant="secondary" onPress={() => void budget.refetch()} />
+        </View>
+      ) : (
+        <BudgetCard budget={budget.data} />
+      )}
+
+      {/* .actions */}
+      <View style={styles.actions}>
+        <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => showComingSoon('O cadastro de transações pelo app')} />
+        <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => showComingSoon('A importação de extratos')} />
+        <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => showComingSoon('As dicas da IA')} />
+        <QuickAction emoji="🎯" label="Metas" background={colors.orangeBg} onPress={() => router.navigate('/metas')} />
+      </View>
+
+      <View style={styles.sectionTitle}>
+        <Text style={styles.sectionHeading}>Transações recentes</Text>
+        <Text style={styles.sectionLink} onPress={() => router.navigate('/transacoes')}>
+          Ver todas →
+        </Text>
+      </View>
+      <View style={styles.card}>
+        {recent.isPending ? (
+          <ActivityIndicator color={colors.primary} />
+        ) : recent.isError ? (
+          <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
+        ) : recent.data.length === 0 ? (
+          <Text style={styles.empty}>Suas transações vão aparecer aqui.</Text>
+        ) : (
+          recent.data.map((t, i) => (
+            <TransactionItem
+              key={t.id}
+              transaction={t}
+              isLast={i === recent.data.length - 1}
+              onPress={() => router.navigate('/transacoes')}
+            />
+          ))
+        )}
+      </View>
     </ScrollView>
   );
 }
 
+/** .budget-card do protótipo. */
+function BudgetCard({ budget }: { budget: Budget }) {
+  const over = budget.available < 0;
+  const fill = Math.min(Math.max(budget.percentSpent, 0), 100);
+
+  return (
+    <LinearGradient
+      colors={[colors.primary, colors.primaryDark]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={styles.budgetCard}>
+      <Text style={styles.budgetLabel}>{over ? 'Acima do orçamento' : 'Saldo disponível'}</Text>
+      <Text style={styles.budgetAmount}>{formatMoney(budget.available)}</Text>
+      <Text style={styles.budgetSub}>de {formatMoney(budget.totalBudget)} planejados</Text>
+      <View style={styles.budgetBar}>
+        <View style={[styles.budgetBarFill, { width: `${fill}%` }, over && styles.budgetBarOver]} />
+      </View>
+      <View style={styles.budgetRow}>
+        <Text style={styles.budgetRowText}>Gasto: {formatMoney(budget.totalSpent)}</Text>
+        <Text style={styles.budgetRowText}>{percent.format(budget.percentSpent)}%</Text>
+      </View>
+    </LinearGradient>
+  );
+}
+
+function QuickAction({ emoji, label, background, onPress }: { emoji: string; label: string; background: string; onPress: () => void }) {
+  return (
+    <Pressable style={({ pressed }) => [styles.action, pressed && styles.pressed]} onPress={onPress} accessibilityRole="button">
+      <View style={[styles.actionIcon, { backgroundColor: background }]}>
+        <Text style={styles.actionEmoji}>{emoji}</Text>
+      </View>
+      <Text style={styles.actionLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: 24, gap: 16 },
-  greeting: { fontSize: 28, fontWeight: '700', color: colors.text },
-  subtitle: { fontSize: 15, color: colors.textSecondary, marginTop: -8 },
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: { paddingBottom: 24 },
+  loading: { marginVertical: 40 },
+  pressed: { opacity: 0.6 },
+
+  hero: {
+    backgroundColor: colors.primary,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  greeting: { fontSize: 13, fontFamily: fonts.regular, color: colors.surface, opacity: 0.7 },
+  week: { fontSize: 24, fontFamily: fonts.extrabold, color: colors.surface, lineHeight: 29, marginTop: 2 },
+
+  budgetCard: { borderRadius: 20, padding: 20, marginTop: 12, marginHorizontal: 20, marginBottom: 16 },
+  budgetLabel: { fontSize: 12, fontFamily: fonts.medium, color: colors.surface, opacity: 0.7 },
+  budgetAmount: { fontSize: 32, fontFamily: fonts.extrabold, color: colors.surface, marginTop: 2, marginBottom: 4 },
+  budgetSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.surface, opacity: 0.8 },
+  budgetBar: { height: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 4, marginTop: 12, overflow: 'hidden' },
+  budgetBarFill: { height: '100%', backgroundColor: colors.surface, borderRadius: 4 },
+  budgetBarOver: { backgroundColor: colors.yellow },
+  budgetRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  budgetRowText: { fontSize: 12, fontFamily: fonts.regular, color: colors.surface, opacity: 0.8 },
+
+  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginBottom: 16 },
+  action: { flex: 1, alignItems: 'center', gap: 6 },
+  actionIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  actionEmoji: { fontSize: 22 },
+  actionLabel: { fontSize: 10, fontFamily: fonts.medium, color: colors.textSecondary, textAlign: 'center' },
+
+  sectionTitle: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    marginBottom: 10,
+  },
+  sectionHeading: { fontSize: 15, fontFamily: fonts.bold, color: colors.text },
+  sectionLink: { fontSize: 12, fontFamily: fonts.semibold, color: colors.primary },
+
   card: {
-    padding: 20,
-    gap: 6,
     backgroundColor: colors.surface,
     borderRadius: radius,
     borderWidth: 1,
     borderColor: colors.border,
+    paddingHorizontal: 16,
+    paddingVertical: 4,
+    marginHorizontal: 20,
+    marginBottom: 12,
   },
-  cardLabel: { fontSize: 14, color: colors.textSecondary },
-  cardValue: { fontSize: 24, fontWeight: '700', color: colors.primaryDark },
+  errorCard: { gap: 12, paddingVertical: 16 },
+  empty: { fontSize: 13, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center', paddingVertical: 16 },
+  errorText: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', paddingVertical: 8 },
 });
