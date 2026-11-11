@@ -14,6 +14,8 @@ export type Transaction = {
   notes: string | null;
   category: Category | null;
   weeklyBudgetId: string | null;
+  /** Preenchido quando o lançamento é um aporte em meta (não pode ser editado; excluir desfaz o aporte). */
+  goalId: string | null;
 };
 
 export type TransactionFilter = {

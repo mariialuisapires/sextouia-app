@@ -11,7 +11,9 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TextField } from '@/components/text-field';
 import { colors, fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
+import { budgetKeys } from '@/services/budgets';
 import { depositToGoal, getGoal, goalKeys, type Goal } from '@/services/goals';
+import { transactionKeys } from '@/services/transactions';
 import { formatFullDate } from '@/utils/date';
 import { formatMoney, parseMoney } from '@/utils/money';
 
@@ -28,7 +30,10 @@ export default function MetaDetalhe() {
     mutationFn: (value: number) => depositToGoal(id, value),
     onSuccess: (updated) => {
       queryClient.setQueryData(goalKeys.detail(id), updated);
+      // O aporte vira uma despesa na semana: relemos metas, orçamento e transações.
       void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       setAmount('');
       if (updated.status === 'completed') {
         Alert.alert('Meta concluída! 🎉', `Você juntou ${formatMoney(updated.targetAmount)} para "${updated.title}".`);
@@ -102,6 +107,7 @@ export default function MetaDetalhe() {
               error={error ?? undefined}
             />
             <Button title="Guardar dinheiro 💰" onPress={handleDeposit} loading={deposit.isPending} />
+            <Text style={styles.small}>O valor guardado é descontado do saldo desta semana.</Text>
           </View>
         ) : null}
 

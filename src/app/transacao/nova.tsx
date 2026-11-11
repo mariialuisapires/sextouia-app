@@ -15,6 +15,7 @@ import { colors, fonts, radiusSm } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { getCategories } from '@/services/categories';
+import { goalKeys } from '@/services/goals';
 import {
   createTransaction,
   deleteTransaction,
@@ -25,8 +26,8 @@ import {
   type TransactionInput,
   type TransactionType,
 } from '@/services/transactions';
-import { fromIsoDate, todayIso } from '@/utils/date';
-import { parseMoney, toMoneyInput } from '@/utils/money';
+import { formatFullDate, fromIsoDate, todayIso } from '@/utils/date';
+import { formatMoney, parseMoney, toMoneyInput } from '@/utils/money';
 
 export default function NovaTransacao() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -38,6 +39,10 @@ export default function NovaTransacao() {
 
   if (!id) return <TransactionForm defaults={toFormValues()} />;
 
+  if (existing.data && existing.data.goalId !== null) {
+    return <DepositTransaction transaction={existing.data} goalId={existing.data.goalId} />;
+  }
+
   return existing.data ? (
     <TransactionForm transactionId={existing.data.id} defaults={toFormValues(existing.data)} />
   ) : (
@@ -48,6 +53,62 @@ export default function NovaTransacao() {
       ) : (
         <ActivityIndicator style={styles.loading} color={colors.primary} />
       )}
+    </View>
+  );
+}
+
+/**
+ * Lançamento criado por um aporte em meta. Não é editável (a meta e a semana ficariam diferentes);
+ * excluir desfaz o aporte: o valor sai da meta e volta para o saldo da semana.
+ */
+function DepositTransaction({ transaction, goalId }: { transaction: Transaction; goalId: string }) {
+  const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
+
+  const remove = useMutation({
+    mutationFn: () => deleteTransaction(transaction.id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      void queryClient.invalidateQueries({ queryKey: goalKeys.all });
+      if (router.canGoBack()) router.back();
+      else router.replace('/transacoes');
+    },
+    onError: (e) => Alert.alert('Não foi possível excluir', getErrorMessage(e)),
+  });
+
+  function confirmUndo() {
+    Alert.alert(
+      'Desfazer aporte',
+      `${formatMoney(transaction.amount)} vão sair da meta e voltar para o saldo da semana.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Desfazer aporte', style: 'destructive', onPress: () => remove.mutate() },
+      ],
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <BackHeader title="Aporte em meta" fallbackHref="/transacoes" />
+      <View style={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+        <View style={styles.depositCard}>
+          <Text style={styles.depositEmoji}>💰</Text>
+          <Text style={styles.depositTitle}>{transaction.description}</Text>
+          <Text style={styles.depositAmount}>- {formatMoney(transaction.amount)}</Text>
+          <Text style={styles.depositDate}>{formatFullDate(transaction.date)}</Text>
+        </View>
+        <Text style={styles.depositInfo}>
+          Este lançamento foi criado quando você guardou dinheiro na meta, por isso ele desconta do saldo da semana.
+          Ele não pode ser editado; para corrigir, desfaça o aporte e guarde de novo.
+        </Text>
+        <Button
+          title="Ver meta"
+          variant="secondary"
+          onPress={() => router.push({ pathname: '/meta/[id]', params: { id: goalId } })}
+        />
+        <Button title="Desfazer aporte" variant="danger" onPress={confirmUndo} loading={remove.isPending} />
+      </View>
     </View>
   );
 }
@@ -207,4 +268,18 @@ const styles = StyleSheet.create({
   typeTextActive: { color: colors.surface },
   amountInput: { fontSize: 24, fontFamily: fonts.bold },
   error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
+  depositCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 20,
+    alignItems: 'center',
+    gap: 4,
+  },
+  depositEmoji: { fontSize: 36 },
+  depositTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'center' },
+  depositAmount: { fontSize: 24, fontFamily: fonts.extrabold, color: colors.red },
+  depositDate: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted },
+  depositInfo: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
 });

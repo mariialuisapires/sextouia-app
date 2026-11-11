@@ -8,6 +8,7 @@ import { TransactionItem } from '@/components/transaction-item';
 import { colors, fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getCurrentBudget } from '@/services/budgets';
+import { goalKeys } from '@/services/goals';
 import {
   deleteTransaction,
   getTransactions,
@@ -51,12 +52,16 @@ export default function Transacoes() {
       // O trigger do banco já desfez o gasto; relemos o orçamento e as listas.
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      void queryClient.invalidateQueries({ queryKey: goalKeys.all }); // excluir um aporte desfaz o valor na meta
     },
     onError: (e) => Alert.alert('Não foi possível excluir', getErrorMessage(e)),
   });
 
   function confirmDelete(t: Transaction) {
-    Alert.alert('Excluir transação', `Excluir "${t.description}"?`, [
+    const message = t.goalId
+      ? `"${t.description}" é um aporte em meta. Excluir desfaz o aporte: o valor sai da meta e volta para o saldo da semana.`
+      : `Excluir "${t.description}"?`;
+    Alert.alert('Excluir transação', message, [
       { text: 'Cancelar', style: 'cancel' },
       { text: 'Excluir', style: 'destructive', onPress: () => remove.mutate(t.id) },
     ]);

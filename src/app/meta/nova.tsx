@@ -115,7 +115,8 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
           error={errors.target}
         />
         <DateField
-          label="Data limite (opcional)"
+          label="Até quando você quer juntar? (opcional)"
+          hint="Com uma data, o SextouIA mostra quanto guardar por semana."
           value={deadline}
           onChange={setDeadline}
           minimumDate={fromIsoDate(todayIso())}

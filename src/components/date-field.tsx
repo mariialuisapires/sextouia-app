@@ -13,11 +13,13 @@ type Props = {
   maximumDate?: Date;
   /** Permite ficar sem data (mostra "Definir data" e "Remover"). */
   optional?: boolean;
+  /** Texto de ajuda abaixo do campo. */
+  hint?: string;
   error?: string;
 };
 
 /** Campo de data no estilo .form-input, com o seletor nativo do iOS/Android. */
-export function DateField({ label, value, onChange, minimumDate, maximumDate, optional = false, error }: Props) {
+export function DateField({ label, value, onChange, minimumDate, maximumDate, optional = false, hint, error }: Props) {
   const initial = value ? fromIsoDate(value) : (minimumDate ?? new Date());
 
   function openAndroid() {
@@ -66,7 +68,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
           </Pressable>
         ) : null}
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -89,5 +91,6 @@ const styles = StyleSheet.create({
   value: { fontSize: 15, fontFamily: fonts.regular, color: colors.text },
   placeholder: { fontSize: 15, fontFamily: fonts.regular, color: colors.textMuted },
   clear: { fontSize: 13, fontFamily: fonts.semibold, color: colors.red },
+  hint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 6 },
   error: { fontSize: 12, fontFamily: fonts.medium, color: colors.red, marginTop: 6 },
 });
