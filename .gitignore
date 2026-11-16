@@ -41,3 +41,8 @@ example
 # generated native folders
 /ios
 /android
+
+# SextouIA: URL da API (cada máquina tem a sua; copie de .env.example)
+.env
+.env.*
+!.env.example

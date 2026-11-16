@@ -1,56 +1,50 @@
-# Welcome to your Expo app 👋
+# SextouIA (app)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Aplicativo do **SextouIA**, um app de planejamento financeiro com **ciclo semanal** e **IA**, feito para jovens de 18 a 30 anos.
+É o TCC de Análise e Desenvolvimento de Sistemas (ULBRA Torres) de Maria Pires.
 
-## Get started
+A API, o banco de dados, o deploy e a documentação do projeto ficam no repositório **[sextouia-api](https://github.com/mariialuisapires/sextouia-api)**.
 
-1. Install dependencies
+## Telas
 
-   ```bash
-   npm install
-   ```
+| Tela | Arquivo |
+| --- | --- |
+| Entrar e Cadastro | `src/app/(auth)/login.tsx`, `src/app/(auth)/cadastro.tsx` |
+| Início (saldo da semana, metas, dica) | `src/app/(tabs)/index.tsx` |
+| Transações (filtros, navegação por semana) | `src/app/(tabs)/transacoes.tsx`, `src/app/transacao/nova.tsx` |
+| Metas e aportes | `src/app/(tabs)/metas.tsx`, `src/app/meta/nova.tsx`, `src/app/meta/[id].tsx` |
+| Importar extrato (OFX/CSV) e Categorização | `src/app/importar.tsx`, `src/app/categorizacao.tsx` |
+| Sugestão da semana | `src/app/sugestao.tsx` |
+| Perfil, Conquistas, Renda, Categorias, Histórico | `src/app/(tabs)/perfil.tsx`, `src/app/conquistas.tsx`, `src/app/renda.tsx`, `src/app/categorias.tsx`, `src/app/historico.tsx` |
 
-2. Start the app
+## Stack
 
-   ```bash
-   npx expo start
-   ```
+React Native + Expo SDK 58 (TypeScript), Expo Router, React Query, axios, Expo SecureStore (sessão) e Expo Document Picker (extratos).
 
-In the output, you'll find options to open the app in a
+## Rodar
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+Pré-requisitos:
+- Node 20+.
+- O app **Expo Go** no celular, na mesma rede Wi-Fi do computador.
+- A API rodando (veja o [sextouia-api](https://github.com/mariialuisapires/sextouia-api)).
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env   # e coloque o endereço da API (veja abaixo)
+npm start              # escaneie o QR code com o Expo Go
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+No `.env`, use uma destas URLs para `EXPO_PUBLIC_API_URL`:
+- **API no computador:** `http://<IP do computador>:5080/api`. Descubra o IP com `ipconfig getifaddr en0`; `localhost` não funciona no celular.
+- **API publicada no Render:** `https://<serviço>.onrender.com/api`.
 
-### Other setup steps
+Depois de trocar o `.env`, reinicie com `npm start -- --clear`.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+O `npm start` usa um perfil do Expo separado, em `~/.expo-pessoal`. Para entrar nesse perfil, rode `npm run expo:login`.
 
-## Learn more
+## Verificações
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npx tsc --noEmit   # tipos
+npx expo lint      # lint
+```
