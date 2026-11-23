@@ -2,6 +2,7 @@
   "expo": {
     "name": "SextouIA",
     "slug": "sextouia",
+    "owner": "mariapiress",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -11,6 +12,7 @@
       "icon": "./assets/expo.icon"
     },
     "android": {
+      "package": "com.mariapiress.sextouia",
       "adaptiveIcon": {
         "backgroundColor": "#E8F4F8",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -40,6 +42,16 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "0e52b081-8d43-470a-a12c-4badb0bf72f3"
+      }
     }
   }
 }

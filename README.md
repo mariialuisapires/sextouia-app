@@ -42,6 +42,22 @@ Depois de trocar o `.env`, reinicie com `npm start -- --clear`.
 
 O `npm start` usa um perfil do Expo separado, em `~/.expo-pessoal`. Para entrar nesse perfil, rode `npm run expo:login`.
 
+## Gerar o APK para teste (Android)
+
+O APK é gerado na nuvem pelo EAS, com a conta Expo pessoal `mariapiress` (fixada em `owner` no `app.json`). A URL da API usada no APK fica em `eas.json` (perfil `preview`), porque o `.env` não vai para o build.
+
+O `eas-cli` não respeita o perfil `~/.expo-pessoal`. Por isso, os comandos usam um token de acesso pessoal guardado no Keychain do Mac:
+
+1. Em expo.dev, logado como `mariapiress`, crie um token em **Account settings → Access tokens**.
+2. Guarde o token no Keychain. O comando abaixo pede o token sem mostrá-lo na tela:
+   ```bash
+   security add-generic-password -a mariapiress -s sextouia-expo-token -w
+   ```
+3. Confira a conta com `npm run eas -- whoami`. Deve aparecer `mariapiress`.
+4. Gere o APK com `npm run apk`. Ao terminar, o EAS mostra um link e um QR code para instalar no Android.
+
+Sem o token no Keychain, os scripts param sem fazer nada. Nunca rode `eas` ou `npx eas-cli` diretamente.
+
 ## Verificações
 
 ```bash

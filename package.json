@@ -48,7 +48,9 @@
     "web": "__UNSAFE_EXPO_HOME_DIRECTORY=$HOME/.expo-pessoal expo start --web",
     "lint": "expo lint",
     "expo:login": "__UNSAFE_EXPO_HOME_DIRECTORY=$HOME/.expo-pessoal expo login",
-    "expo:whoami": "__UNSAFE_EXPO_HOME_DIRECTORY=$HOME/.expo-pessoal expo whoami"
+    "expo:whoami": "__UNSAFE_EXPO_HOME_DIRECTORY=$HOME/.expo-pessoal expo whoami",
+    "eas": "T=$(security find-generic-password -a mariapiress -s sextouia-expo-token -w 2>/dev/null) || { echo 'Token pessoal do Expo nao encontrado no Keychain (veja o README). Nada foi feito.'; exit 1; }; EXPO_TOKEN=$T npx -y eas-cli@latest",
+    "apk": "npm run eas -- build --platform android --profile preview"
   },
   "private": true
 }
