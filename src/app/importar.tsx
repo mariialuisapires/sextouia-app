@@ -17,6 +17,7 @@ import {
   importStatement,
   type CategorizeResult,
   type ImportResult,
+  type SkippedLine,
 } from '@/services/imports';
 import { transactionKeys } from '@/services/transactions';
 import { formatShortDate, weekStartOf } from '@/utils/date';
@@ -150,12 +151,13 @@ function ImportSummary({ outcome }: { outcome: Outcome }) {
   }
   if (r.duplicates > 0) lines.push(`↩️ ${r.duplicates} já existia(m) e foi(ram) ignorada(s)`);
   if (r.skippedFuture > 0) lines.push(`📅 ${r.skippedFuture} com data futura ignorada(s)`);
+  const skipped = r.skipped ?? 0;
 
   return (
     <View style={styles.card}>
       <View style={styles.resultHeader}>
         <View style={styles.resultIcon}>
-          <Text style={styles.resultEmoji}>{r.imported > 0 ? '✅' : 'ℹ️'}</Text>
+          <Text style={styles.resultEmoji}>{r.imported > 0 ? '✅' : skipped > 0 ? '⚠️' : 'ℹ️'}</Text>
         </View>
         <View style={styles.resultInfo}>
           <Text style={styles.resultName} numberOfLines={1}>
@@ -173,6 +175,8 @@ function ImportSummary({ outcome }: { outcome: Outcome }) {
         </Text>
       ))}
 
+      {skipped > 0 ? <SkippedWarning total={skipped} items={r.skippedLines ?? []} format={r.format} /> : null}
+
       <View style={styles.resultActions}>
         {r.to !== null ? (
           <Button
@@ -185,6 +189,27 @@ function ImportSummary({ outcome }: { outcome: Outcome }) {
           <Button title="Revisar categorias" variant="outline" onPress={() => router.push('/categorizacao')} />
         ) : null}
       </View>
+    </View>
+  );
+}
+
+/** Linhas que ficaram de fora: podem ser gastos de verdade, então o saldo pode estar diferente do banco. */
+function SkippedWarning({ total, items, format }: { total: number; items: SkippedLine[]; format: ImportResult['format'] }) {
+  const shown = items.slice(0, 5);
+  const label = format === 'csv' ? 'Linha' : 'Lançamento';
+  return (
+    <View style={styles.warning}>
+      <Text style={styles.warningTitle}>
+        ⚠️ {total} linha(s) do arquivo não foi(ram) importada(s)
+      </Text>
+      <Text style={styles.warningText}>Confira no extrato do banco e lance à mão se forem gastos de verdade.</Text>
+      {shown.map((l) => (
+        <Text key={`${l.position}-${l.reason}`} style={styles.warningItem} numberOfLines={2}>
+          {label} {l.position} · {l.reason}
+          {l.preview ? ` · ${l.preview}` : ''}
+        </Text>
+      ))}
+      {total > shown.length ? <Text style={styles.warningText}>+ {total - shown.length} outra(s)</Text> : null}
     </View>
   );
 }
@@ -239,4 +264,16 @@ const styles = StyleSheet.create({
   resultSub: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted },
   resultLine: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
   resultActions: { gap: 8, marginTop: 8 },
+  warning: {
+    backgroundColor: colors.orangeBg,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.orange,
+    borderRadius: 10,
+    padding: 12,
+    gap: 4,
+    marginTop: 6,
+  },
+  warningTitle: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text },
+  warningText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
+  warningItem: { fontSize: 12, fontFamily: fonts.medium, color: colors.text },
 });

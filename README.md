@@ -40,7 +40,18 @@ No `.env`, use uma destas URLs para `EXPO_PUBLIC_API_URL`:
 
 Depois de trocar o `.env`, reinicie com `npm start -- --clear`.
 
-O `npm start` usa um perfil do Expo separado, em `~/.expo-pessoal`. Para entrar nesse perfil, rode `npm run expo:login`.
+O `npm start` usa um perfil do Expo separado, em `~/.expo-pessoal` (no Windows, `C:\Users\<você>\.expo-pessoal`), por meio do `scripts/expo.mjs`. Para entrar nesse perfil, rode `npm run expo:login`. O Expo Go do celular precisa estar logado na mesma conta.
+
+### No Windows
+
+Os comandos `npm install`, `npm start` e `npm run expo:login` funcionam igual no cmd, no PowerShell e no Git Bash. O que muda:
+
+- Copiar o `.env`: `copy .env.example .env` (cmd) ou `Copy-Item .env.example .env` (PowerShell).
+- Descobrir o IP do computador: rode `ipconfig` e use o **Endereço IPv4** do adaptador Wi-Fi em `EXPO_PUBLIC_API_URL=http://<IPv4>:5080/api`.
+- Na primeira vez que a API (`dotnet watch ... --urls http://0.0.0.0:5080`) e o Metro rodarem, o Firewall do Windows pergunta se libera o acesso: marque **Redes privadas** e permita. Sem isso, o celular não alcança o computador.
+- Se o celular não conectar mesmo assim, rode `npm start -- --tunnel`.
+
+Para só testar o app, sem rodar nada no computador, o caminho mais simples é instalar o APK (Android), que já aponta para a API publicada no Render.
 
 ## Gerar o APK para teste (Android)
 
@@ -56,7 +67,7 @@ O `eas-cli` não respeita o perfil `~/.expo-pessoal`. Por isso, os comandos usam
 3. Confira a conta com `npm run eas -- whoami`. Deve aparecer `mariapiress`.
 4. Gere o APK com `npm run apk`. Ao terminar, o EAS mostra um link e um QR code para instalar no Android.
 
-Sem o token no Keychain, os scripts param sem fazer nada. Nunca rode `eas` ou `npx eas-cli` diretamente.
+Sem o token no Keychain, os scripts param sem fazer nada. Nunca rode `eas` ou `npx eas-cli` diretamente. Esses dois scripts (`npm run eas` e `npm run apk`) só funcionam no macOS, porque leem o token do Keychain.
 
 ## Verificações
 

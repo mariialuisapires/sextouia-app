@@ -1,6 +1,9 @@
 import { api } from './api';
 import type { Transaction } from './transactions';
 
+/** Linha do extrato que não virou transação. position: linha do arquivo (CSV) ou ordem do lançamento (OFX). */
+export type SkippedLine = { position: number; reason: string; preview: string };
+
 export type ImportResult = {
   format: 'ofx' | 'csv';
   imported: number;
@@ -8,6 +11,10 @@ export type ImportResult = {
   skippedFuture: number;
   from: string | null;
   to: string | null;
+  /** Linhas com data ou valor ilegível, ou valor zerado (opcional: versões antigas da API não mandam). */
+  skipped?: number;
+  /** Até 20 exemplos, na ordem do arquivo. */
+  skippedLines?: SkippedLine[];
 };
 
 /** Quem escolheu a categoria: a IA (Claude), as regras de palavras-chave ou a pessoa (ao editar). */
