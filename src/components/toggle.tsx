@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { pill, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { pill } from '@/constants/theme';
 
 type Props = {
   value: boolean;
@@ -15,6 +16,8 @@ const TRAVEL = 52 - 26 - 6; // largura − bolinha − padding dos dois lados
 
 /** Chave liga/desliga 52×32: desligada em sf2, ligada em verde-limão. */
 export function Toggle({ value, onValueChange, accessibilityLabel, disabled = false }: Props) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const x = useSharedValue(value ? TRAVEL : 0);
 
   useEffect(() => {
@@ -37,18 +40,18 @@ export function Toggle({ value, onValueChange, accessibilityLabel, disabled = fa
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   track: { width: 52, height: 32, borderRadius: pill, padding: 3, justifyContent: 'center' },
   knob: {
     width: 26,
     height: 26,
     borderRadius: pill,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000',
+    backgroundColor: t.knob,
+    shadowColor: t.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
   disabled: { opacity: 0.5 },
-});
+}));

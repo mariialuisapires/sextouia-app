@@ -1,17 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { EmptyState } from '@/components/empty-state';
 import { GoalCard } from '@/components/goal-card';
 import { Overline } from '@/components/overline';
 import { ScreenHeader } from '@/components/screen-header';
 import { useTabBarSpace } from '@/components/tab-bar';
-import { fonts, radius, theme } from '@/constants/theme';
+import { fonts, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { getGoals, goalKeys, type Goal } from '@/services/goals';
 
 export default function Metas() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const goals = useQuery({ queryKey: goalKeys.list, queryFn: getGoals });
   const tabBarSpace = useTabBarSpace();
 
@@ -70,6 +73,7 @@ export default function Metas() {
 }
 
 function GoalList({ goals }: { goals: Goal[] }) {
+  const styles = useStyles();
   return (
     <View style={styles.list}>
       {goals.map((g) => (
@@ -79,8 +83,8 @@ function GoalList({ goals }: { goals: Goal[] }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, gap: 22 },
   loading: { marginTop: 40 },
   section: { gap: 12 },
@@ -90,11 +94,11 @@ const styles = StyleSheet.create({
     borderRadius: radius,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: theme.mut,
+    borderColor: t.mut,
     alignItems: 'center',
     justifyContent: 'center',
   },
   pressed: { opacity: 0.7 },
-  createText: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
-});
+  createText: { fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 20 },
+}));

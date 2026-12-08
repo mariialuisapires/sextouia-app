@@ -2,16 +2,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
 import { Overline } from '@/components/overline';
-import { fonts, radius, theme } from '@/constants/theme';
+import { fonts, radius, type Theme } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { categoryKeys, getCategories } from '@/services/categories';
@@ -22,14 +23,19 @@ import { formatMoney } from '@/utils/money';
 
 const PENDING_FILTER = { uncategorized: true };
 
-const SOURCE_BADGE: Record<CategorySource | 'pending', { label: string; color: string; background: string }> = {
-  ai: { label: 'IA', color: theme.ai, background: theme.aiBg },
-  rules: { label: 'REGRA', color: theme.mut, background: theme.sf2 },
-  manual: { label: 'VOCÊ', color: theme.acTx, background: theme.sf2 },
-  pending: { label: 'PENDENTE', color: theme.warn, background: theme.warnBg },
+type ThemeColor = Exclude<keyof Theme, 'statusBar'>;
+
+// Cores como chaves do tema: o selo acompanha o tema claro/escuro.
+const SOURCE_BADGE: Record<CategorySource | 'pending', { label: string; color: ThemeColor; background: ThemeColor }> = {
+  ai: { label: 'IA', color: 'ai', background: 'aiBg' },
+  rules: { label: 'REGRA', color: 'mut', background: 'sf2' },
+  manual: { label: 'VOCÊ', color: 'acTx', background: 'sf2' },
+  pending: { label: 'PENDENTE', color: 'warn', background: 'warnBg' },
 };
 
 export default function Categorizacao() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -176,6 +182,8 @@ type RowProps = {
 
 /** Linha da revisão: descrição do banco em caixa alta, categoria + selo de origem e valor. */
 function CatRow({ transaction: t, source, open, saving, onPress, children }: RowProps) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const isIncome = t.type === 'income';
   const badge = SOURCE_BADGE[source];
 
@@ -196,7 +204,7 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
               <Text style={styles.cat} numberOfLines={1}>
                 {categoryEmoji(t.category.icon)} {t.category.name}
               </Text>
-              <Badge label={badge.label} color={badge.color} background={badge.background} />
+              <Badge label={badge.label} color={theme[badge.color]} background={theme[badge.background]} />
             </View>
           ) : (
             <Text style={styles.catPending}>Não identificado — toque para categorizar</Text>
@@ -215,27 +223,27 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 14 },
   loading: { marginVertical: 20 },
-  bannerText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.ink },
+  bannerText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.ink },
 
   list: { gap: 8 },
-  row: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln, borderRadius: radius },
-  rowOpen: { borderColor: theme.mut },
+  row: { backgroundColor: t.sf, borderWidth: 1, borderColor: t.ln, borderRadius: radius },
+  rowOpen: { borderColor: t.mut },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
   pressed: { opacity: 0.7 },
   info: { flex: 1, minWidth: 0, gap: 6 },
-  desc: { fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.3, color: theme.ink },
+  desc: { fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.3, color: t.ink },
   catLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cat: { flexShrink: 1, fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
-  catPending: { fontSize: 13, fontFamily: fonts.semibold, color: theme.warn },
-  value: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink, fontVariant: ['tabular-nums'] },
-  income: { color: theme.pos },
+  cat: { flexShrink: 1, fontSize: 13, fontFamily: fonts.medium, color: t.mut },
+  catPending: { fontSize: 13, fontFamily: fonts.semibold, color: t.warn },
+  value: { fontSize: 15, fontFamily: fonts.bold, color: t.ink, fontVariant: ['tabular-nums'] },
+  income: { color: t.pos },
   picker: { paddingHorizontal: 16, paddingBottom: 16 },
 
-  allDone: { fontSize: 15, fontFamily: fonts.bold, color: theme.pos, textAlign: 'center' },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
-  hint: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
-});
+  allDone: { fontSize: 15, fontFamily: fonts.bold, color: t.pos, textAlign: 'center' },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
+  hint: { fontSize: 12, fontFamily: fonts.medium, color: t.mut, textAlign: 'center' },
+}));

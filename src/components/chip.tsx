@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, Text, type StyleProp, type ViewStyle } from 'react-native';
 
-import { fonts, pill, theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
+import { fonts, pill } from '@/constants/theme';
 
 type Props = {
   label: string;
@@ -13,6 +14,7 @@ type Props = {
 
 /** Pílula de filtro ou escolha. Desligada: contorno. Ligada: fundo claro com texto escuro. */
 export function Chip({ label, selected = false, onPress, small = false, style }: Props) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -33,20 +35,20 @@ export function Chip({ label, selected = false, onPress, small = false, style }:
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   chip: {
     minHeight: 38,
     paddingHorizontal: 14,
     borderRadius: pill,
     borderWidth: 1.5,
-    borderColor: theme.ln,
+    borderColor: t.ln,
     alignItems: 'center',
     justifyContent: 'center',
   },
   small: { minHeight: 32, paddingHorizontal: 12 },
-  selected: { backgroundColor: theme.ink, borderColor: theme.ink },
+  selected: { backgroundColor: t.ink, borderColor: t.ink },
   pressed: { opacity: 0.7 },
-  text: { fontSize: 13, fontFamily: fonts.semibold, color: theme.ink },
+  text: { fontSize: 13, fontFamily: fonts.semibold, color: t.ink },
   smallText: { fontSize: 12 },
-  selectedText: { color: theme.bg, fontFamily: fonts.bold },
-});
+  selectedText: { color: t.bg, fontFamily: fonts.bold },
+}));

@@ -3,14 +3,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Toggle } from '@/components/toggle';
-import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { display, fonts, pill, radius } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
@@ -43,6 +44,8 @@ function count(n: number, one: string, many: string) {
 }
 
 export default function Importar() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -160,6 +163,8 @@ export default function Importar() {
 }
 
 function ImportSummary({ outcome }: { outcome: Outcome }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { fileName, imported: r, categorized } = outcome;
   const period = r.from !== null && r.to !== null ? `${formatShortDate(r.from)} a ${formatShortDate(r.to)}` : null;
   const skipped = r.skipped ?? 0;
@@ -232,6 +237,7 @@ function ImportSummary({ outcome }: { outcome: Outcome }) {
 
 /** Linhas que ficaram de fora: podem ser gastos de verdade, então o saldo pode estar diferente do banco. */
 function SkippedWarning({ total, items, format }: { total: number; items: SkippedLine[]; format: ImportResult['format'] }) {
+  const styles = useStyles();
   const shown = items.slice(0, 5);
   const label = format === 'csv' ? 'Linha' : 'Lançamento';
   return (
@@ -253,63 +259,63 @@ function SkippedWarning({ total, items, format }: { total: number; items: Skippe
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   flex: { flex: 1, minWidth: 0 },
 
   upload: {
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: theme.mut,
+    borderColor: t.mut,
     borderRadius: radius,
     paddingVertical: 36,
     paddingHorizontal: 20,
     alignItems: 'center',
     gap: 6,
   },
-  uploadPressed: { borderColor: theme.ac },
+  uploadPressed: { borderColor: t.ac },
   uploadCircle: {
     width: 56,
     height: 56,
     borderRadius: pill,
-    backgroundColor: theme.ac,
+    backgroundColor: t.ac,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
-  uploadArrow: { ...display(26), color: theme.acInk },
-  uploadTitle: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink },
-  uploadHint: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
+  uploadArrow: { ...display(26), color: t.acInk },
+  uploadTitle: { fontSize: 16, fontFamily: fonts.bold, color: t.ink },
+  uploadHint: { fontSize: 13, fontFamily: fonts.medium, color: t.mut },
 
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  toggleLabel: { fontSize: 14, fontFamily: fonts.bold, color: theme.ink },
-  toggleHint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut, marginTop: 3 },
+  toggleLabel: { fontSize: 14, fontFamily: fonts.bold, color: t.ink },
+  toggleHint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut, marginTop: 3 },
 
-  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg },
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg },
 
   resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   resultIcon: { width: 40, height: 40, borderRadius: pill, alignItems: 'center', justifyContent: 'center' },
   resultIconText: { fontSize: 18, fontFamily: fonts.extrabold },
-  resultName: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  resultSub: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, marginTop: 2 },
+  resultName: { fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  resultSub: { fontSize: 12, fontFamily: fonts.medium, color: t.mut, marginTop: 2 },
   dots: { gap: 8 },
   dotRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 8, height: 8, borderRadius: pill },
-  dotText: { fontSize: 13, fontFamily: fonts.medium, color: theme.ink },
+  dotText: { fontSize: 13, fontFamily: fonts.medium, color: t.ink },
   resultActions: { flexDirection: 'row', gap: 10 },
 
-  warningTitle: { fontSize: 14, fontFamily: fonts.bold, color: theme.warn },
-  warningText: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
+  warningTitle: { fontSize: 14, fontFamily: fonts.bold, color: t.warn },
+  warningText: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut },
   warningList: { gap: 4 },
-  warningItem: { fontSize: 10.5, lineHeight: 15, fontFamily: MONO, color: theme.ink },
+  warningItem: { fontSize: 10.5, lineHeight: 15, fontFamily: MONO, color: t.ink },
 
   how: { gap: 12, marginTop: 4 },
-  howTitle: display(20),
+  howTitle: { ...display(20), color: t.ink },
   howRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  howNumber: { width: 28, height: 28, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
-  howNumberText: { fontSize: 12, fontFamily: fonts.extrabold, color: theme.ink },
-  howText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.ink },
-  howNote: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
-});
+  howNumber: { width: 28, height: 28, borderRadius: pill, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
+  howNumberText: { fontSize: 12, fontFamily: fonts.extrabold, color: t.ink },
+  howText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.ink },
+  howNote: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut },
+}));

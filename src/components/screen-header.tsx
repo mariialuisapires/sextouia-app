@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { display, fonts, theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
+import { display, fonts } from '@/constants/theme';
 
 type Props = { title: string; subtitle?: string; right?: ReactNode };
 
 /** Título das telas de aba (Space Grotesk 38) + subtítulo opcional, já descontando o notch. */
 export function ScreenHeader({ title, subtitle, right }: Props) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
 
   return (
@@ -21,9 +23,9 @@ export function ScreenHeader({ title, subtitle, right }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
   texts: { flex: 1, gap: 6 },
-  title: display(38, 42),
-  subtitle: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
-});
+  title: { ...display(38, 42), color: t.ink },
+  subtitle: { fontSize: 14, fontFamily: fonts.medium, color: t.mut },
+}));

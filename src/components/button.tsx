@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { fonts, pill, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { darkTheme, fonts, lightTheme, pill, type Theme } from '@/constants/theme';
 
 /**
  * primary: verde-limão, a ação principal da tela.
@@ -22,17 +23,24 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-const VARIANTS: Record<Variant, { container: ViewStyle; text: TextStyle }> = {
-  primary: { container: { backgroundColor: theme.ac }, text: { color: theme.acInk, fontFamily: fonts.extrabold, fontSize: 16 } },
-  secondary: { container: { borderWidth: 1.5, borderColor: theme.ln }, text: { color: theme.ink } },
-  outline: { container: { borderWidth: 1.5, borderColor: theme.ln }, text: { color: theme.ink } },
-  danger: { container: { borderWidth: 1.5, borderColor: theme.ln }, text: { color: theme.neg } },
-  ai: { container: { backgroundColor: theme.aiBg }, text: { color: theme.ai, fontFamily: fonts.extrabold } },
-};
+function variants(t: Theme): Record<Variant, { container: ViewStyle; text: TextStyle & { color: string } }> {
+  return {
+    primary: { container: { backgroundColor: t.ac }, text: { color: t.acInk, fontFamily: fonts.extrabold, fontSize: 16 } },
+    secondary: { container: { borderWidth: 1.5, borderColor: t.ln }, text: { color: t.ink } },
+    outline: { container: { borderWidth: 1.5, borderColor: t.ln }, text: { color: t.ink } },
+    danger: { container: { borderWidth: 1.5, borderColor: t.ln }, text: { color: t.neg } },
+    ai: { container: { backgroundColor: t.aiBg }, text: { color: t.ai, fontFamily: fonts.extrabold } },
+  };
+}
+
+// As variantes dos dois temas, montadas uma vez.
+const VARIANTS = { dark: variants(darkTheme), light: variants(lightTheme) };
 
 export function Button({ title, onPress, loading = false, disabled = false, variant = 'primary', compact = false, style }: Props) {
+  const styles = useStyles();
+  const { scheme } = useTheme();
   const inactive = disabled || loading;
-  const v = VARIANTS[variant];
+  const v = VARIANTS[scheme][variant];
   const height = compact ? 50 : variant === 'primary' ? 58 : 54;
 
   return (
@@ -60,7 +68,7 @@ export function Button({ title, onPress, loading = false, disabled = false, vari
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   button: {
     borderRadius: pill,
     alignItems: 'center',
@@ -70,4 +78,4 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.98 }] },
   inactive: { opacity: 0.5 },
   text: { fontSize: 15, fontFamily: fonts.bold },
-});
+}));

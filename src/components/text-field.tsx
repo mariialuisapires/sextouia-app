@@ -1,7 +1,8 @@
 import { useState, type Ref } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
+import { Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { fonts, radiusInput, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { fonts, radiusInput } from '@/constants/theme';
 
 type Props = TextInputProps & {
   label: string;
@@ -11,6 +12,8 @@ type Props = TextInputProps & {
 
 /** Label acima (13, cinza) e campo de 54 de altura em sf2; com foco, borda clara. */
 export function TextField({ label, error, style, onFocus, onBlur, ref, multiline, ...props }: Props) {
+  const styles = useStyles();
+  const { theme, scheme } = useTheme();
   const [focused, setFocused] = useState(false);
 
   return (
@@ -19,9 +22,9 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, multiline
       <TextInput
         ref={ref}
         placeholderTextColor={theme.mut}
-        selectionColor={theme.ac}
-        cursorColor={theme.ac}
-        keyboardAppearance="dark"
+        selectionColor={theme.acTx}
+        cursorColor={theme.acTx}
+        keyboardAppearance={scheme}
         multiline={multiline}
         {...props}
         onFocus={(e) => {
@@ -45,23 +48,23 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, multiline
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   wrap: { gap: 8 },
-  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
   input: {
     minHeight: 54,
     paddingHorizontal: 18,
     paddingVertical: 14,
     fontSize: 15,
     fontFamily: fonts.medium,
-    color: theme.ink,
-    backgroundColor: theme.sf2,
+    color: t.ink,
+    backgroundColor: t.sf2,
     borderWidth: 1.5,
     borderColor: 'transparent',
     borderRadius: radiusInput,
   },
   multiline: { minHeight: 96, textAlignVertical: 'top' },
-  inputFocused: { borderColor: theme.ink },
-  inputError: { borderColor: theme.neg },
-  error: { fontSize: 12, fontFamily: fonts.semibold, color: theme.neg },
-});
+  inputFocused: { borderColor: t.ink },
+  inputError: { borderColor: t.neg },
+  error: { fontSize: 12, fontFamily: fonts.semibold, color: t.neg },
+}));

@@ -1,16 +1,17 @@
 // Perfil → Categorias (tela 14): ver as categorias e criar novas (POST /api/categories).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Overline } from '@/components/overline';
 import { TextField } from '@/components/text-field';
-import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { display, fonts, pill, radius } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { categoryKeys, createCategory, getCategories, type Category } from '@/services/categories';
@@ -21,6 +22,8 @@ const EMOJIS = ['🏋️', '☕', '🎮', '🎵', '💄', '✂️', '🍺', '�
 const COLORS = ['#D4FF3A', '#FF7A59', '#F5B83D', '#3CCB8F', '#3BA6FF', '#9B7BFF', '#FF5FA2', '#9AA0A6'];
 
 export default function Categorias() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -56,7 +59,7 @@ export default function Categorias() {
       <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         <Card gap={16}>
           <View style={styles.newHead}>
-            <View style={[styles.preview, { backgroundColor: categoryBackground(color) }]}>
+            <View style={[styles.preview, { backgroundColor: categoryBackground(color, theme.sf2) }]}>
               <Text style={styles.previewEmoji}>{emoji}</Text>
             </View>
             <View style={styles.flex}>
@@ -155,10 +158,12 @@ export default function Categorias() {
 }
 
 function CustomRow({ category: c }: { category: Category }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const color = categoryColor(c);
   return (
     <View style={styles.row}>
-      <View style={[styles.tile, { backgroundColor: categoryBackground(color) }]}>
+      <View style={[styles.tile, { backgroundColor: categoryBackground(color, theme.sf2) }]}>
         <Text style={styles.tileEmoji}>{categoryEmoji(c.icon)}</Text>
       </View>
       <Text style={styles.rowName} numberOfLines={1}>
@@ -169,8 +174,8 @@ function CustomRow({ category: c }: { category: Category }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 22 },
   flex: { flex: 1, minWidth: 0 },
   group: { gap: 10 },
@@ -178,9 +183,9 @@ const styles = StyleSheet.create({
   newHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   preview: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   previewEmoji: { fontSize: 28 },
-  cardTitle: display(22),
-  previewName: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, marginTop: 2 },
-  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
+  cardTitle: { ...display(22), color: t.ink },
+  previewName: { fontSize: 13, fontFamily: fonts.medium, color: t.mut, marginTop: 2 },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: '12.5%', aspectRatio: 1, padding: 2 },
@@ -192,27 +197,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emojiSelected: { backgroundColor: theme.sf2, borderColor: theme.ink },
+  emojiSelected: { backgroundColor: t.sf2, borderColor: t.ink },
   emoji: { fontSize: 21 },
 
   swatches: { flexDirection: 'row', justifyContent: 'space-between' },
   // Anel duplo do selecionado: borda clara por fora e um respiro na cor do card entre ela e a cor.
   ring: { width: 38, height: 38, borderRadius: pill, borderWidth: 2, borderColor: 'transparent', padding: 2 },
-  ringSelected: { borderColor: theme.ink },
+  ringSelected: { borderColor: t.ink },
   swatch: { flex: 1, borderRadius: pill },
 
   list: {
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: theme.ln,
+    borderColor: t.ln,
     paddingVertical: 6,
     paddingHorizontal: 14,
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
   tile: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   tileEmoji: { fontSize: 19 },
-  rowName: { flex: 1, fontSize: 15, fontFamily: fonts.semibold, color: theme.ink },
+  rowName: { flex: 1, fontSize: 15, fontFamily: fonts.semibold, color: t.ink },
   rowDot: { width: 10, height: 10 },
 
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -224,11 +229,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: pill,
     borderWidth: 1.5,
-    borderColor: theme.ln,
+    borderColor: t.ln,
   },
   dot: { width: 8, height: 8, borderRadius: pill },
-  chipText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.ink },
+  chipText: { fontSize: 13, fontFamily: fonts.semibold, color: t.ink },
 
-  empty: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
-});
+  empty: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
+}));

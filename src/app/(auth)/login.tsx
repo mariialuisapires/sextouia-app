@@ -1,18 +1,20 @@
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { Pressable, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TextField } from '@/components/text-field';
 import { WeekBars } from '@/components/week-strip';
-import { display, fonts, theme } from '@/constants/theme';
+import { display, fonts } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 
 export default function Login() {
+  const styles = useStyles();
   const { signIn } = useSession();
   const { show } = useToast();
   const insets = useSafeAreaInsets();
@@ -102,20 +104,20 @@ export default function Login() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   content: { paddingHorizontal: 28 },
   brand: { marginTop: 'auto', paddingTop: 40 },
   wordmark: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  sextou: display(78, 80),
-  iaBadge: { backgroundColor: theme.ac, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, marginTop: 10 },
-  iaText: { fontSize: 18, fontFamily: fonts.extrabold, color: theme.acInk },
-  tagline: { marginTop: 16, maxWidth: 250, fontSize: 17, lineHeight: 25, fontFamily: fonts.medium, color: theme.mut },
+  sextou: { ...display(78, 80), color: t.ink },
+  iaBadge: { backgroundColor: t.ac, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, marginTop: 10 },
+  iaText: { fontSize: 18, fontFamily: fonts.extrabold, color: t.acInk },
+  tagline: { marginTop: 16, maxWidth: 250, fontSize: 17, lineHeight: 25, fontFamily: fonts.medium, color: t.mut },
   form: { marginTop: 36, gap: 14 },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
   submit: { marginTop: 6 },
   signup: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  muted: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
-  signupLink: { fontSize: 14, fontFamily: fonts.bold, color: theme.ink, textDecorationLine: 'underline' },
+  muted: { fontSize: 14, fontFamily: fonts.medium, color: t.mut },
+  signupLink: { fontSize: 14, fontFamily: fonts.bold, color: t.ink, textDecorationLine: 'underline' },
   forgot: { alignSelf: 'center' },
-  forgotText: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
-});
+  forgotText: { fontSize: 13, fontFamily: fonts.medium, color: t.mut },
+}));

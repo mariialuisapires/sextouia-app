@@ -1,18 +1,21 @@
 // Conquistas (tela 15): resumo, desbloqueadas em grade e bloqueadas com progresso.
 import { useQuery } from '@tanstack/react-query';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Card } from '@/components/card';
 import { Overline } from '@/components/overline';
 import { ProgressBar } from '@/components/progress-bar';
-import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { display, fonts, pill, radius } from '@/constants/theme';
 import { achievementKeys, getAchievements, type Achievement } from '@/services/achievements';
 import { getErrorMessage } from '@/services/api';
 import { progressFraction } from '@/utils/achievements';
 
 export default function Conquistas() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const query = useQuery({ queryKey: achievementKeys.all, queryFn: getAchievements });
 
@@ -78,6 +81,7 @@ export default function Conquistas() {
 }
 
 function UnlockedCard({ achievement: a }: { achievement: Achievement }) {
+  const styles = useStyles();
   return (
     <Card gap={8} padding={16} style={styles.gridItem}>
       <View style={styles.medal}>
@@ -94,6 +98,8 @@ function UnlockedCard({ achievement: a }: { achievement: Achievement }) {
 }
 
 function LockedRow({ achievement: a }: { achievement: Achievement }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const fraction = progressFraction(a.progress);
 
   return (
@@ -115,45 +121,45 @@ function LockedRow({ achievement: a }: { achievement: Achievement }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 22 },
   loading: { marginTop: 40 },
   flex: { flex: 1, minWidth: 0 },
   section: { gap: 12 },
 
   heroCount: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  heroNumber: { ...display(64, 68), color: theme.heroInk },
-  heroOf: { ...display(24), color: theme.heroInk },
-  heroLabel: { fontSize: 14, fontFamily: fonts.semibold, color: theme.heroMut },
+  heroNumber: { ...display(64, 68), color: t.heroInk },
+  heroOf: { ...display(24), color: t.heroInk },
+  heroLabel: { fontSize: 14, fontFamily: fonts.semibold, color: t.heroMut },
   segments: { flexDirection: 'row', gap: 4, marginTop: 12 },
-  segment: { flex: 1, height: 8, borderRadius: pill, backgroundColor: theme.heroTrack },
-  segmentOn: { backgroundColor: theme.heroBar },
+  segment: { flex: 1, height: 8, borderRadius: pill, backgroundColor: t.heroTrack },
+  segmentOn: { backgroundColor: t.heroBar },
 
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   gridItem: { width: '47%', flexGrow: 1 },
   gridFiller: { width: '47%', flexGrow: 1 },
-  medal: { width: 48, height: 48, borderRadius: pill, backgroundColor: theme.ac, alignItems: 'center', justifyContent: 'center' },
+  medal: { width: 48, height: 48, borderRadius: pill, backgroundColor: t.ac, alignItems: 'center', justifyContent: 'center' },
   medalEmoji: { fontSize: 24 },
-  name: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  desc: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
+  name: { fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  desc: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut },
 
   lockedList: {
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: theme.ln,
+    borderColor: t.ln,
     paddingVertical: 6,
     paddingHorizontal: 14,
   },
   lockedRow: { flexDirection: 'row', gap: 12, paddingVertical: 12 },
-  lockedTile: { width: 44, height: 44, borderRadius: 14, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  lockedTile: { width: 44, height: 44, borderRadius: 14, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
   lockedEmoji: { fontSize: 20, opacity: 0.6 },
   lockedInfo: { flex: 1, minWidth: 0, gap: 3 },
   lockedHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  progress: { fontSize: 12, fontFamily: fonts.bold, color: theme.mut, fontVariant: ['tabular-nums'] },
+  progress: { fontSize: 12, fontFamily: fonts.bold, color: t.mut, fontVariant: ['tabular-nums'] },
   lockedBar: { marginTop: 6 },
 
-  empty: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
-});
+  empty: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 20 },
+}));

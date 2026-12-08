@@ -2,19 +2,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
+import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
+import { IncomeOriginPicker, incomeOriginIds } from '@/components/income-origin-picker';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { MoneyField } from '@/components/money-field';
 import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
-import { display, fonts, pill, theme } from '@/constants/theme';
+import { display, fonts, pill } from '@/constants/theme';
+import { useSession } from '@/contexts/session';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
@@ -25,16 +29,20 @@ import {
   createTransaction,
   deleteTransaction,
   getTransaction,
+  getTransactions,
   transactionKeys,
   updateTransaction,
   type Transaction,
+  type TransactionFilter,
   type TransactionInput,
   type TransactionType,
 } from '@/services/transactions';
-import { formatFullDate, fromIsoDate, todayIso } from '@/utils/date';
+import { addDays, formatFullDate, formatShortDate, formatWeekRange, fromIsoDate, todayIso, weekStartOf } from '@/utils/date';
 import { formatMoney, parseMoney, toMoneyInput } from '@/utils/money';
 
 export default function NovaTransacao() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   // ?tipo=income: "Registrar receita" (tela vazia de Transações) já abre em Receita.
   const { id, tipo } = useLocalSearchParams<{ id?: string; tipo?: string }>();
   const existing = useQuery({
@@ -68,6 +76,7 @@ export default function NovaTransacao() {
  * excluir desfaz o aporte: o valor sai da meta e volta para o saldo da semana.
  */
 function DepositTransaction({ transaction, goalId }: { transaction: Transaction; goalId: string }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -152,12 +161,24 @@ function toFormValues(t?: Transaction, tipo?: string): FormValues {
   };
 }
 
+/** "Quando caiu?": Hoje, Ontem ou outra data (abre o seletor). */
+type DateChoice = 'today' | 'yesterday' | 'other';
+
+function dateChoiceOf(date: string): DateChoice {
+  const today = todayIso();
+  if (date === today) return 'today';
+  if (date === addDays(today, -1)) return 'yesterday';
+  return 'other';
+}
+
 const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
   { value: 'expense', label: 'Despesa' },
   { value: 'income', label: 'Receita' },
 ];
 
 function TransactionForm({ transactionId, defaults }: { transactionId?: string; defaults: FormValues }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -173,6 +194,21 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   const [categoryId, setCategoryId] = useState<string | null>(defaults.categoryId);
   const [notes, setNotes] = useState(defaults.notes);
   const [errors, setErrors] = useState<Errors>({});
+  const [dateChoice, setDateChoice] = useState<DateChoice>(dateChoiceOf(defaults.date));
+  const [showNotes, setShowNotes] = useState(defaults.notes !== '');
+  const isIncome = type === 'income';
+
+  // Ao trocar para Receita, uma categoria de despesa não faz sentido: limpa (a pessoa escolhe a origem).
+  function changeType(next: TransactionType) {
+    if (next === 'income' && categoryId && !incomeOriginIds(categories.data).includes(categoryId)) setCategoryId(null);
+    setType(next);
+  }
+
+  function chooseDate(choice: DateChoice) {
+    setDateChoice(choice);
+    if (choice === 'today') setDate(todayIso());
+    if (choice === 'yesterday') setDate(addDays(todayIso(), -1));
+  }
 
   // O trigger do banco recalcula o gasto da semana; aqui só relemos orçamento e listas.
   function refreshAndClose(message: string) {
@@ -198,7 +234,7 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
             }
           : old,
       );
-      refreshAndClose(editing ? 'Alterações salvas' : 'Transação salva');
+      refreshAndClose(editing ? 'Alterações salvas' : saved.type === 'income' ? 'Entrada registrada' : 'Transação salva');
     },
   });
 
@@ -211,7 +247,7 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   function handleSave() {
     const value = parseMoney(amount);
     const next: Errors = {};
-    if (!description.trim()) next.description = 'Informe uma descrição.';
+    if (!description.trim()) next.description = isIncome ? 'Diga de quem ou de quê veio.' : 'Informe uma descrição.';
     if (!(value > 0)) next.amount = 'Informe um valor maior que zero (ex.: 32,90).';
     setErrors(next);
     if (!amount.trim()) show('Informe o valor da transação');
@@ -238,11 +274,13 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
     <View style={styles.screen}>
       <BackHeader title={editing ? 'Editar Transação' : 'Nova Transação'} fallbackHref="/" />
       <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Segmented options={TYPE_OPTIONS} value={type} onChange={setType} />
+        <Segmented options={TYPE_OPTIONS} value={type} onChange={changeType} />
 
         <View style={styles.amount}>
           <MoneyField
-            label="Valor (R$)"
+            label={isIncome ? 'Quanto entrou?' : 'Valor (R$)'}
+            prefix={isIncome ? '+ R$' : 'R$'}
+            color={isIncome && parseMoney(amount) > 0 ? theme.pos : undefined}
             size={56}
             align="center"
             value={amount}
@@ -254,39 +292,124 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
           />
         </View>
 
-        <TextField
-          ref={descriptionRef}
-          label="Descrição"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="Ex: Supermercado Big"
-          error={errors.description}
-        />
-        <DateField label="Data" value={date} onChange={(d) => d && setDate(d)} maximumDate={fromIsoDate(todayIso())} />
-        <CategoryPicker categories={categories.data} value={categoryId} onChange={setCategoryId} />
-        <TextField label="Observações (opcional)" value={notes} onChangeText={setNotes} placeholder="Notas..." multiline />
+        {isIncome ? (
+          <>
+            <IncomeOriginPicker categories={categories.data} value={categoryId} onChange={setCategoryId} />
+            <TextField
+              ref={descriptionRef}
+              label="De quem ou de quê?"
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Ex: Salário da loja, PIX da Ana"
+              error={errors.description}
+            />
+            <View style={styles.group}>
+              <Text style={styles.label}>Quando caiu?</Text>
+              <View style={styles.chips}>
+                <Chip label={`Hoje · ${formatShortDate(todayIso())}`} selected={dateChoice === 'today'} onPress={() => chooseDate('today')} />
+                <Chip label="Ontem" selected={dateChoice === 'yesterday'} onPress={() => chooseDate('yesterday')} />
+                <Chip label="Outra data" selected={dateChoice === 'other'} onPress={() => chooseDate('other')} />
+              </View>
+              {dateChoice === 'other' ? (
+                <DateField label="Data" value={date} onChange={(d) => d && setDate(d)} maximumDate={fromIsoDate(todayIso())} />
+              ) : null}
+            </View>
+            <IncomeWeekCard date={date} amount={parseMoney(amount)} transactionId={transactionId} />
+            {showNotes ? (
+              <TextField label="Observações (opcional)" value={notes} onChangeText={setNotes} placeholder="Notas..." multiline />
+            ) : (
+              <Pressable onPress={() => setShowNotes(true)} hitSlop={8} style={styles.addNotes} accessibilityRole="button">
+                <Text style={styles.addNotesText}>+ Adicionar observação</Text>
+              </Pressable>
+            )}
+          </>
+        ) : (
+          <>
+            <TextField
+              ref={descriptionRef}
+              label="Descrição"
+              value={description}
+              onChangeText={setDescription}
+              placeholder="Ex: Supermercado Big"
+              error={errors.description}
+            />
+            <DateField label="Data" value={date} onChange={(d) => d && setDate(d)} maximumDate={fromIsoDate(todayIso())} />
+            <CategoryPicker categories={categories.data} value={categoryId} onChange={setCategoryId} />
+            <TextField label="Observações (opcional)" value={notes} onChangeText={setNotes} placeholder="Notas..." multiline />
+          </>
+        )}
 
         {save.isError ? <Text style={styles.error}>{getErrorMessage(save.error)}</Text> : null}
 
-        <Button title={editing ? 'Salvar Alterações' : 'Salvar Transação'} onPress={handleSave} loading={save.isPending} />
+        <Button
+          title={editing ? 'Salvar Alterações' : isIncome ? 'Registrar entrada' : 'Salvar Transação'}
+          onPress={handleSave}
+          loading={save.isPending}
+        />
         {editing ? <Button title="Excluir transação" variant="danger" onPress={confirmDelete} loading={remove.isPending} /> : null}
       </KeyboardScreen>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+/**
+ * Entradas da semana da data escolhida: total antes → depois desta entrada, e o aviso de que receitas
+ * não mudam o saldo (o orçamento da semana vem da renda semanal).
+ */
+function IncomeWeekCard({ date, amount, transactionId }: { date: string; amount: number; transactionId?: string }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
+  const { session } = useSession();
+  const weekStart = weekStartOf(date);
+  const weekEnd = addDays(weekStart, 6);
+  const filter: TransactionFilter = { from: weekStart, to: weekEnd, type: 'income' };
+  const incomes = useQuery({ queryKey: transactionKeys.list(filter), queryFn: () => getTransactions(filter) });
+
+  // Editando: a própria entrada não entra no "antes".
+  const before = (incomes.data ?? []).filter((t) => t.id !== transactionId).reduce((sum, t) => sum + t.amount, 0);
+  const weeklyIncome = session ? session.user.weeklyIncome : 0;
+  const isCurrentWeek = weekStart === weekStartOf(todayIso());
+
+  return (
+    <Card gap={12} padding={16}>
+      <View style={styles.weekHead}>
+        <Text style={styles.label}>
+          {isCurrentWeek ? 'Entradas desta semana' : `Entradas da semana ${formatWeekRange(weekStart, weekEnd)}`}
+        </Text>
+        <Text style={styles.weekTotal}>
+          {incomes.data ? (amount > 0 ? `${formatMoney(before)} → ${formatMoney(before + amount)}` : formatMoney(before)) : '—'}
+        </Text>
+      </View>
+      <View style={[styles.divider, { backgroundColor: theme.ln }]} />
+      <Text style={styles.weekInfo}>
+        ⓘ Entradas não mudam o saldo: ele vem da sua renda semanal ({formatMoney(weeklyIncome)}). Aqui você acompanha o
+        que entrou de verdade.
+      </Text>
+    </Card>
+  );
+}
+
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   loading: { marginTop: 40 },
-  loadError: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
+  loadError: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 20 },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
   amount: { paddingVertical: 10 },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  group: { gap: 10 },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  addNotes: { alignSelf: 'flex-start', paddingVertical: 4 },
+  addNotesText: { fontSize: 14, fontFamily: fonts.bold, color: t.acTx },
+  weekHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
+  weekTotal: { ...display(17), color: t.pos, fontVariant: ['tabular-nums'] },
+  divider: { height: 1 },
+  weekInfo: { fontSize: 12.5, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
   depositCard: { alignItems: 'center', paddingVertical: 24 },
-  depositTile: { width: 64, height: 64, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  depositTile: { width: 64, height: 64, borderRadius: pill, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
   depositEmoji: { fontSize: 30 },
-  depositTitle: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink, textAlign: 'center', marginTop: 6 },
-  depositAmount: display(34),
-  depositDate: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut },
-  depositInfo: { fontSize: 13, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
-});
+  depositTitle: { fontSize: 16, fontFamily: fonts.bold, color: t.ink, textAlign: 'center', marginTop: 6 },
+  depositAmount: { ...display(34), color: t.ink },
+  depositDate: { fontSize: 12, fontFamily: fonts.medium, color: t.mut },
+  depositInfo: { fontSize: 13, lineHeight: 20, fontFamily: fonts.medium, color: t.mut },
+}));

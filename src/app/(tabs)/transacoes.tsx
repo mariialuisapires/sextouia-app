@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -10,7 +11,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ScreenHeader } from '@/components/screen-header';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
-import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { display, fonts, pill, radius } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { goalKeys } from '@/services/goals';
@@ -36,6 +37,8 @@ const CHIPS: { key: ChipKey; label: string }[] = [
 type Params = { semana?: string; filtro?: string };
 
 export default function Transacoes() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const queryClient = useQueryClient();
   const tabBarSpace = useTabBarSpace();
   const params = useLocalSearchParams<Params>();
@@ -197,6 +200,7 @@ function sumByType(transactions: Transaction[]) {
 }
 
 function WeekArrow({ label, hint, disabled, onPress }: { label: string; hint: string; disabled: boolean; onPress: () => void }) {
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -249,8 +253,8 @@ function EmptyList({ chip, isCurrentWeek, onShowAll }: { chip: ChipKey; isCurren
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   flex: { flex: 1 },
   pressed: { opacity: 0.7 },
   weekNav: {
@@ -261,29 +265,29 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     padding: 5,
     borderRadius: pill,
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderWidth: 1,
-    borderColor: theme.ln,
+    borderColor: t.ln,
   },
-  weekLabel: { flex: 1, textAlign: 'center', fontSize: 14, fontFamily: fonts.bold, color: theme.ink },
-  weekArrow: { width: 40, height: 40, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  weekLabel: { flex: 1, textAlign: 'center', fontSize: 14, fontFamily: fonts.bold, color: t.ink },
+  weekArrow: { width: 40, height: 40, borderRadius: pill, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
   weekArrowDisabled: { opacity: 0.35 },
-  weekArrowText: { fontSize: 20, lineHeight: 22, fontFamily: fonts.bold, color: theme.ink },
+  weekArrowText: { fontSize: 20, lineHeight: 22, fontFamily: fonts.bold, color: t.ink },
   content: { paddingHorizontal: 20, gap: 14 },
   summary: { flexDirection: 'row', gap: 12 },
-  summaryLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
-  summaryValue: display(24),
+  summaryLabel: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
+  summaryValue: { ...display(24), color: t.ink },
   chipsScroll: { flexGrow: 0, marginHorizontal: -20 },
   chips: { gap: 8, paddingHorizontal: 20 },
   loading: { marginTop: 40 },
   listCard: {
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: theme.ln,
+    borderColor: t.ln,
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
-  hint: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
-  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', marginVertical: 20 },
-});
+  hint: { fontSize: 12, fontFamily: fonts.medium, color: t.mut, textAlign: 'center' },
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', marginVertical: 20 },
+}));

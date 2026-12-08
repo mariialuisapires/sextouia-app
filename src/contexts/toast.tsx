@@ -1,8 +1,9 @@
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { Animated, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { fonts, pill, theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
+import { fonts, pill } from '@/constants/theme';
 
 const DURATION_MS = 2200;
 
@@ -15,6 +16,7 @@ const ToastContext = createContext<ToastContextValue | null>(null);
  * Fica acima da navegação, então continua aparecendo depois de um router.back().
  */
 export function ToastProvider({ children }: PropsWithChildren) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const [message, setMessage] = useState<string | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
@@ -62,19 +64,19 @@ export function useToast(): ToastContextValue {
   return ctx;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   host: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
   toast: {
     maxWidth: 340,
     paddingVertical: 12,
     paddingHorizontal: 18,
     borderRadius: pill,
-    backgroundColor: theme.ink,
-    shadowColor: '#000',
+    backgroundColor: t.ink,
+    shadowColor: t.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 10 },
     elevation: 8,
   },
-  text: { fontSize: 13, fontFamily: fonts.bold, color: theme.bg, textAlign: 'center' },
-});
+  text: { fontSize: 13, fontFamily: fonts.bold, color: t.bg, textAlign: 'center' },
+}));

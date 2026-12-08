@@ -1,9 +1,10 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { PlusIcon } from '@/components/icons';
-import { fonts, pill, theme } from '@/constants/theme';
+import { fonts, pill } from '@/constants/theme';
 
 const LABELS: Record<string, string> = {
   index: 'Início',
@@ -29,6 +30,8 @@ type Props = BottomTabBarProps & { onAddPress: () => void };
 
 /** Tab bar flutuante em pílula: Início, Transações, botão + (verde-limão), Metas, Perfil. */
 export function TabBar({ state, emitter, navigateToTab, onAddPress }: Props) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
 
   const items = state.routes.map((route, index) => {
@@ -76,7 +79,7 @@ export function TabBar({ state, emitter, navigateToTab, onAddPress }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   bar: {
     position: 'absolute',
     left: 16,
@@ -86,28 +89,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 6,
     borderRadius: pill,
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderWidth: 1,
-    borderColor: theme.ln,
-    shadowColor: '#000',
+    borderColor: t.ln,
+    shadowColor: t.shadow,
     shadowOpacity: 0.22,
     shadowRadius: 17,
     shadowOffset: { width: 0, height: 14 },
     elevation: 12,
   },
   tab: { flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 5 },
-  dot: { width: 5, height: 5, borderRadius: pill, backgroundColor: theme.acTx, opacity: 0 },
+  dot: { width: 5, height: 5, borderRadius: pill, backgroundColor: t.acTx, opacity: 0 },
   dotOn: { opacity: 1 },
-  label: { fontSize: 12, fontFamily: fonts.semibold, color: theme.mut },
-  labelActive: { fontFamily: fonts.extrabold, color: theme.ink },
+  label: { fontSize: 12, fontFamily: fonts.semibold, color: t.mut },
+  labelActive: { fontFamily: fonts.extrabold, color: t.ink },
   fabSlot: { width: 70, alignItems: 'center' },
   fab: {
     width: 54,
     height: 54,
     borderRadius: pill,
-    backgroundColor: theme.ac,
+    backgroundColor: t.ac,
     alignItems: 'center',
     justifyContent: 'center',
   },
   fabPressed: { transform: [{ scale: 0.95 }] },
-});
+}));

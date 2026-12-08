@@ -1,6 +1,6 @@
-// Flags do onboarding, guardadas no celular (SecureStore), uma por usuário.
+// Flags do onboarding, guardadas no celular (SecureStore; localStorage na web), uma por usuário.
 // Nada disso vai para a API: o progresso dos "Primeiros passos" é calculado com os dados que a API já devolve.
-import * as SecureStore from 'expo-secure-store';
+import { getItem, setItem } from './storage';
 
 /** Boas-vindas: "pending" só é gravado no cadastro; o login nunca grava, então conta antiga não vê. */
 export type WelcomeFlag = 'pending' | 'done' | null;
@@ -23,26 +23,26 @@ export const onboardingKeys = {
 };
 
 export async function getWelcomeFlag(userId: string): Promise<WelcomeFlag> {
-  const value = await SecureStore.getItemAsync(welcomeKey(userId));
+  const value = await getItem(welcomeKey(userId));
   return value === 'pending' || value === 'done' ? value : null;
 }
 
 /** Chamado só no cadastro: liga as boas-vindas e o card de primeiros passos para esta conta. */
 export async function startOnboarding(userId: string): Promise<void> {
   await Promise.all([
-    SecureStore.setItemAsync(welcomeKey(userId), 'pending'),
-    SecureStore.setItemAsync(firstStepsKey(userId), 'active'),
+    setItem(welcomeKey(userId), 'pending'),
+    setItem(firstStepsKey(userId), 'active'),
   ]);
 }
 
 export async function finishWelcomeFlag(userId: string): Promise<void> {
-  await SecureStore.setItemAsync(welcomeKey(userId), 'done');
+  await setItem(welcomeKey(userId), 'done');
 }
 
 export async function getOnboardingLocal(userId: string): Promise<OnboardingLocal> {
   const [firstSteps, analysis] = await Promise.all([
-    SecureStore.getItemAsync(firstStepsKey(userId)),
-    SecureStore.getItemAsync(analysisKey(userId)),
+    getItem(firstStepsKey(userId)),
+    getItem(analysisKey(userId)),
   ]);
   return {
     firstSteps: firstSteps === 'active' || firstSteps === 'closed' ? firstSteps : null,
@@ -51,9 +51,14 @@ export async function getOnboardingLocal(userId: string): Promise<OnboardingLoca
 }
 
 export async function closeFirstSteps(userId: string): Promise<void> {
-  await SecureStore.setItemAsync(firstStepsKey(userId), 'closed');
+  await setItem(firstStepsKey(userId), 'closed');
+}
+
+/** Perfil → "Mostrar primeiros passos": o card volta ao Início. */
+export async function reopenFirstSteps(userId: string): Promise<void> {
+  await setItem(firstStepsKey(userId), 'active');
 }
 
 export async function markAnalysisSeen(userId: string): Promise<void> {
-  await SecureStore.setItemAsync(analysisKey(userId), 'seen');
+  await setItem(analysisKey(userId), 'seen');
 }

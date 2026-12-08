@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import * as SecureStore from 'expo-secure-store';
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { setAuthToken, setUnauthorizedHandler } from '@/services/api';
 import { getMe, login, register, type AuthResponse, type RegisterData, type User } from '@/services/auth';
 import { finishWelcomeFlag, getWelcomeFlag, startOnboarding } from '@/services/onboarding';
+import * as storage from '@/services/storage';
 
 const TOKEN_KEY = 'sextouia.token';
 const USER_KEY = 'sextouia.user';
@@ -47,7 +47,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setSession(null);
     setWelcomePending(false); // as flags ficam gravadas no celular, por usuário
     queryClient.clear(); // não deixa dados de um usuário aparecerem para o próximo
-    await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
+    await Promise.all([storage.deleteItem(TOKEN_KEY), storage.deleteItem(USER_KEY)]);
   }, [queryClient]);
 
   // Token expirado ou inválido: a API responde 401 e a pessoa volta para o login.
@@ -63,8 +63,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
     async function restore() {
       try {
         const [token, userJson] = await Promise.all([
-          SecureStore.getItemAsync(TOKEN_KEY),
-          SecureStore.getItemAsync(USER_KEY),
+          storage.getItem(TOKEN_KEY),
+          storage.getItem(USER_KEY),
         ]);
         if (!token || !userJson || cancelled) return;
 
@@ -83,7 +83,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
           .then((user) => {
             if (cancelled) return;
             setSession({ token, user });
-            void SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+            void storage.setItem(USER_KEY, JSON.stringify(user));
           })
           .catch(() => {});
       } finally {
@@ -101,8 +101,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
   // no login apenas lemos a flag (ex.: cadastrou, saiu no meio das boas-vindas e entrou de novo).
   const startSession = useCallback(async ({ token, user }: AuthResponse, isNew: boolean) => {
     await Promise.all([
-      SecureStore.setItemAsync(TOKEN_KEY, token),
-      SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
+      storage.setItem(TOKEN_KEY, token),
+      storage.setItem(USER_KEY, JSON.stringify(user)),
       isNew ? startOnboarding(user.id) : Promise.resolve(),
     ]);
     const welcome = isNew ? 'pending' : await getWelcomeFlag(user.id).catch(() => null);
@@ -129,7 +129,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   const updateUser = useCallback(async (user: User) => {
     setSession((current) => (current ? { ...current, user } : current));
-    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+    await storage.setItem(USER_KEY, JSON.stringify(user));
   }, []);
 
   const value = useMemo(

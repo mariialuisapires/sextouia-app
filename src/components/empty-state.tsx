@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { fonts, theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
+import { fonts } from '@/constants/theme';
 
 import { Button } from './button';
 import { Card } from './card';
@@ -19,6 +20,7 @@ type Props = {
 
 /** Tela vazia com frase e ação: em vez de só "nada aqui", diz o que fazer em seguida. */
 export function EmptyState({ emoji, title, text, primary, secondary }: Props) {
+  const styles = useStyles();
   return (
     <Card gap={6} style={styles.card}>
       {emoji ? <Text style={styles.emoji}>{emoji}</Text> : null}
@@ -36,11 +38,11 @@ export function EmptyState({ emoji, title, text, primary, secondary }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   card: { alignItems: 'center', paddingVertical: 22 },
   emoji: { fontSize: 32 },
-  title: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink, textAlign: 'center' },
-  text: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  title: { fontSize: 16, fontFamily: fonts.bold, color: t.ink, textAlign: 'center' },
+  text: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 10 },
   flex: { flex: 1, paddingHorizontal: 12 },
-});
+}));

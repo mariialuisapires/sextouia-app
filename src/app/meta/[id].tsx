@@ -2,16 +2,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { MoneyField } from '@/components/money-field';
 import { ProgressBar } from '@/components/progress-bar';
-import { display, fonts, theme } from '@/constants/theme';
+import { display, fonts } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
@@ -21,6 +22,8 @@ import { formatFullDate } from '@/utils/date';
 import { formatMoney, parseMoney } from '@/utils/money';
 
 export default function MetaDetalhe() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -193,6 +196,7 @@ export default function MetaDetalhe() {
 
 /** Quanto guardar por semana até o prazo (calculado pela API com as semanas de segunda a domingo). */
 function SavingPlan({ goal }: { goal: Goal }) {
+  const styles = useStyles();
   if (goal.deadline === null) {
     return (
       <Card>
@@ -228,8 +232,8 @@ function SavingPlan({ goal }: { goal: Goal }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   loading: { marginTop: 40 },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   flex: { flex: 1, minWidth: 0 },
@@ -240,23 +244,23 @@ const styles = StyleSheet.create({
     width: 52,
     height: 52,
     borderRadius: 16,
-    backgroundColor: theme.heroTrack,
+    backgroundColor: t.heroTrack,
     alignItems: 'center',
     justifyContent: 'center',
   },
   heroEmoji: { fontSize: 26 },
-  heroTitle: { ...display(26, 30), color: theme.heroInk },
-  heroMuted: { fontSize: 13, fontFamily: fonts.medium, color: theme.heroMut },
-  heroValue: { ...display(48, 54), color: theme.heroInk },
+  heroTitle: { ...display(26, 30), color: t.heroInk },
+  heroMuted: { fontSize: 13, fontFamily: fonts.medium, color: t.heroMut },
+  heroValue: { ...display(48, 54), color: t.heroInk },
   heroBar: { marginTop: 10, marginBottom: 4 },
-  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: theme.heroMut },
+  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: t.heroMut },
 
-  planText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
-  planValue: { ...display(30, 36), color: theme.acTx },
-  planLate: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold, color: theme.warn },
+  planText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.mut },
+  planValue: { ...display(30, 36), color: t.acTx },
+  planLate: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold, color: t.warn },
 
   depositBox: { gap: 12 },
-  note: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  note: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut, textAlign: 'center' },
   actions: { flexDirection: 'row', gap: 10 },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
-});
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 20 },
+}));

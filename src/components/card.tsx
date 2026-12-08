@@ -1,7 +1,8 @@
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { radius, radiusHero, theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
+import { radius, radiusHero } from '@/constants/theme';
 
 /**
  * default: superfície com borda (sem sombra).
@@ -21,6 +22,7 @@ type Props = PropsWithChildren<{
 }>;
 
 export function Card({ variant = 'default', padding, gap, onPress, accessibilityLabel, style, children }: Props) {
+  const styles = useStyles();
   const base = [
     styles.card,
     styles[variant],
@@ -42,11 +44,11 @@ export function Card({ variant = 'default', padding, gap, onPress, accessibility
   return <View style={base}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   card: { borderRadius: radius },
-  default: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln },
-  hero: { backgroundColor: theme.hero, borderRadius: radiusHero },
-  ai: { backgroundColor: theme.aiBg },
-  warn: { backgroundColor: theme.warnBg },
+  default: { backgroundColor: t.sf, borderWidth: 1, borderColor: t.ln },
+  hero: { backgroundColor: t.hero, borderRadius: radiusHero },
+  ai: { backgroundColor: t.aiBg },
+  warn: { backgroundColor: t.warnBg },
   pressed: { opacity: 0.8 },
-});
+}));

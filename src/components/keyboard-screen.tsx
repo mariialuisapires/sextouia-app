@@ -1,12 +1,13 @@
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, type StyleProp, type ViewStyle } from 'react-native';
 
-import { theme } from '@/constants/theme';
+import { makeStyles } from '@/contexts/theme';
 
 type Props = PropsWithChildren<{ contentStyle?: StyleProp<ViewStyle> }>;
 
 /** Tela com formulário: rola e sobe o conteúdo quando o teclado abre. */
 export function KeyboardScreen({ children, contentStyle }: Props) {
+  const styles = useStyles();
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
@@ -21,7 +22,7 @@ export function KeyboardScreen({ children, contentStyle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  flex: { flex: 1, backgroundColor: t.bg },
   content: { flexGrow: 1 },
-});
+}));

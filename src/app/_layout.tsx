@@ -13,8 +13,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { theme } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/contexts/session';
+import { ThemeProvider, useTheme } from '@/contexts/theme';
 import { ToastProvider } from '@/contexts/toast';
 import { warmUpApi } from '@/services/api';
 
@@ -48,24 +48,33 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionProvider>
-        <ToastProvider>
-          {/* Tema escuro: texto claro na barra de status em todas as telas. */}
-          <StatusBar style="light" />
-          <SplashScreenController />
-          <RootNavigator />
-        </ToastProvider>
-      </SessionProvider>
+      <ThemeProvider>
+        <SessionProvider>
+          <ToastProvider>
+            <ThemedStatusBar />
+            <SplashScreenController />
+            <RootNavigator />
+          </ToastProvider>
+        </SessionProvider>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
 
+// Barra de status: texto claro no tema escuro e escuro no tema claro.
+function ThemedStatusBar() {
+  const { theme } = useTheme();
+  return <StatusBar style={theme.statusBar} />;
+}
+
+// A splash só sai depois de saber a sessão e o tema salvos (evita piscar o login ou o tema errado).
 function SplashScreenController() {
   const { isLoading } = useSession();
+  const { isReady } = useTheme();
 
   useEffect(() => {
-    if (!isLoading) SplashScreen.hide();
-  }, [isLoading]);
+    if (!isLoading && isReady) SplashScreen.hide();
+  }, [isLoading, isReady]);
 
   return null;
 }
@@ -76,6 +85,7 @@ function SplashScreenController() {
 // Sem o redirectTo, ao sair ele tentaria abrir "/" dentro de (auth), que não existe (Unmatched Route).
 function RootNavigator() {
   const { session, welcomePending } = useSession();
+  const { theme } = useTheme();
   const signedIn = !!session;
 
   return (

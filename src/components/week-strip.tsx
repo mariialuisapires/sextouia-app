@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { fonts, pill, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { fonts, pill } from '@/constants/theme';
 import { addDays } from '@/utils/date';
 
 const LABELS = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
@@ -9,6 +10,7 @@ const FRIDAY = 4;
 
 /** Motivo da marca no Login: 7 barrinhas da semana, com a sexta acesa. */
 export function WeekBars() {
+  const styles = useStyles();
   return (
     <View accessible accessibilityLabel="Semana de segunda a domingo, com a sexta em destaque">
       <View style={styles.grid}>
@@ -39,6 +41,8 @@ type DaysProps = {
  * a sexta com contorno verde-limão e os dias que faltam só com contorno.
  */
 export function WeekDays({ weekStart, today }: DaysProps) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
     <View style={styles.grid}>
       {LABELS.map((l, i) => {
@@ -64,13 +68,13 @@ export function WeekDays({ weekStart, today }: DaysProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   grid: { flexDirection: 'row', gap: 6 },
   labels: { marginTop: 8 },
-  bar: { flex: 1, height: 6, borderRadius: pill, backgroundColor: theme.ln },
-  barOn: { backgroundColor: theme.ac },
-  barLabel: { flex: 1, textAlign: 'center', fontSize: 10, fontFamily: fonts.bold, letterSpacing: 0.8, color: theme.mut },
-  barLabelOn: { color: theme.acTx },
+  bar: { flex: 1, height: 6, borderRadius: pill, backgroundColor: t.ln },
+  barOn: { backgroundColor: t.ac },
+  barLabel: { flex: 1, textAlign: 'center', fontSize: 10, fontFamily: fonts.bold, letterSpacing: 0.8, color: t.mut },
+  barLabelOn: { color: t.acTx },
   day: {
     flex: 1,
     height: 58,
@@ -80,10 +84,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 3,
   },
-  today: { backgroundColor: theme.ink, borderColor: theme.ink },
-  friday: { borderColor: theme.acTx },
-  past: { backgroundColor: theme.sf2, borderColor: 'transparent' },
-  future: { borderColor: theme.ln },
+  today: { backgroundColor: t.ink, borderColor: t.ink },
+  friday: { borderColor: t.acTx },
+  past: { backgroundColor: t.sf2, borderColor: 'transparent' },
+  future: { borderColor: t.ln },
   dayLabel: { fontSize: 9, fontFamily: fonts.extrabold, letterSpacing: 0.7, opacity: 0.85 },
   dayNumber: { fontSize: 16, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
-});
+}));

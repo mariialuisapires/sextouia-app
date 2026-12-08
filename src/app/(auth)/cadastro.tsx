@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -9,7 +10,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { MoneyField } from '@/components/money-field';
 import { Overline } from '@/components/overline';
 import { TextField } from '@/components/text-field';
-import { display, fonts, theme } from '@/constants/theme';
+import { display, fonts } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { getErrorMessage } from '@/services/api';
 import { parseMoney } from '@/utils/money';
@@ -18,6 +19,8 @@ type Field = 'name' | 'email' | 'password' | 'weeklyIncome';
 type FieldErrors = Partial<Record<Field, string>>;
 
 export default function Cadastro() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { signUp } = useSession();
   const insets = useSafeAreaInsets();
   const emailRef = useRef<TextInputInstance>(null);
@@ -128,12 +131,12 @@ export default function Cadastro() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
   heading: { gap: 8 },
-  title: display(40, 44),
-  note: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  title: { ...display(40, 44), color: t.ink },
+  note: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
   submit: { marginTop: 4 },
-});
+}));

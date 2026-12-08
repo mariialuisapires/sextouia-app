@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { EmptyState } from '@/components/empty-state';
@@ -14,7 +15,7 @@ import { ProgressBar } from '@/components/progress-bar';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
 import { WeekDays } from '@/components/week-strip';
-import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { display, fonts, pill, radius } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { achievementKeys, getAchievements } from '@/services/achievements';
 import { getErrorMessage } from '@/services/api';
@@ -30,6 +31,8 @@ const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
 const amount = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function Dashboard() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { session } = useSession();
   const insets = useSafeAreaInsets();
   const tabBarSpace = useTabBarSpace();
@@ -218,6 +221,8 @@ function initials(name: string): string {
 
 /** Hero verde-limão: saldo grande com "R$", inteiro e centavos em tamanhos diferentes. */
 function BalanceHero({ budget }: { budget: Budget }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const over = budget.available < 0;
   const [integer, cents] = amount.format(Math.abs(budget.available)).split(',');
 
@@ -251,6 +256,8 @@ function BalanceHero({ budget }: { budget: Budget }) {
 type Tone = 'accent' | 'ai' | 'plain';
 
 function QuickAction({ glyph, label, tone = 'plain', onPress }: { glyph: string; label: string; tone?: Tone; onPress: () => void }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const tile = tone === 'accent' ? styles.tileAccent : tone === 'ai' ? styles.tileAi : styles.tilePlain;
   const color = tone === 'accent' ? theme.acInk : tone === 'ai' ? theme.ai : theme.ink;
 
@@ -269,6 +276,7 @@ function QuickAction({ glyph, label, tone = 'plain', onPress }: { glyph: string;
 }
 
 function Section({ title, onSeeAll, children }: { title: string; onSeeAll: () => void; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -284,8 +292,8 @@ function Section({ title, onSeeAll, children }: { title: string; onSeeAll: () =>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, gap: 18 },
   loading: { marginVertical: 40 },
   pressed: { opacity: 0.7 },
@@ -293,53 +301,53 @@ const styles = StyleSheet.create({
 
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerTexts: { flex: 1, minWidth: 0, gap: 2 },
-  greeting: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
-  week: display(30, 34),
-  avatar: { width: 44, height: 44, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 13, fontFamily: fonts.extrabold, color: theme.ink },
+  greeting: { fontSize: 14, fontFamily: fonts.medium, color: t.mut },
+  week: { ...display(30, 34), color: t.ink },
+  avatar: { width: 44, height: 44, borderRadius: pill, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 13, fontFamily: fonts.extrabold, color: t.ink },
 
   achievement: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   achievementEmoji: { fontSize: 26 },
   achievementInfo: { flex: 1, minWidth: 0 },
-  achievementTitle: { fontSize: 14, fontFamily: fonts.bold, color: theme.warn },
-  achievementText: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut },
-  achievementArrow: { fontSize: 22, color: theme.warn },
+  achievementTitle: { fontSize: 14, fontFamily: fonts.bold, color: t.warn },
+  achievementText: { fontSize: 12, fontFamily: fonts.medium, color: t.mut },
+  achievementArrow: { fontSize: 22, color: t.warn },
 
   heroTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  heroLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.heroMut },
-  heroValue: { ...display(60, 66), color: theme.heroInk },
-  heroCurrency: { ...display(22), color: theme.heroInk },
-  heroCents: { ...display(26), color: theme.heroInk },
-  heroSub: { fontSize: 13, fontFamily: fonts.medium, color: theme.heroMut },
+  heroLabel: { fontSize: 13, fontFamily: fonts.semibold, color: t.heroMut },
+  heroValue: { ...display(60, 66), color: t.heroInk },
+  heroCurrency: { ...display(22), color: t.heroInk },
+  heroCents: { ...display(26), color: t.heroInk },
+  heroSub: { fontSize: 13, fontFamily: fonts.medium, color: t.heroMut },
   heroBar: { marginTop: 10, marginBottom: 4 },
-  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: theme.heroMut },
+  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: t.heroMut },
 
   actions: { flexDirection: 'row', gap: 10 },
   action: { flex: 1, alignItems: 'center', gap: 8 },
   tile: { width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  tileAccent: { backgroundColor: theme.ac },
-  tileAi: { backgroundColor: theme.aiBg },
-  tilePlain: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln },
+  tileAccent: { backgroundColor: t.ac },
+  tileAi: { backgroundColor: t.aiBg },
+  tilePlain: { backgroundColor: t.sf, borderWidth: 1, borderColor: t.ln },
   glyph: { fontSize: 24, fontFamily: fonts.display },
-  actionLabel: { fontSize: 12, fontFamily: fonts.semibold, color: theme.ink },
+  actionLabel: { fontSize: 12, fontFamily: fonts.semibold, color: t.ink },
 
-  aiTitle: { fontSize: 17, lineHeight: 23, fontFamily: fonts.bold, color: theme.ink },
-  aiText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
+  aiTitle: { fontSize: 17, lineHeight: 23, fontFamily: fonts.bold, color: t.ink },
+  aiText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
 
   section: { gap: 12 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  sectionTitle: display(22),
-  link: { fontSize: 13, fontFamily: fonts.bold, color: theme.acTx },
+  sectionTitle: { ...display(22), color: t.ink },
+  link: { fontSize: 13, fontFamily: fonts.bold, color: t.acTx },
 
   listCard: {
-    backgroundColor: theme.sf,
+    backgroundColor: t.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: theme.ln,
+    borderColor: t.ln,
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
   cardLoading: { paddingVertical: 16 },
   goalGrid: { flexDirection: 'row', gap: 12 },
-  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', paddingVertical: 8 },
-});
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', paddingVertical: 8 },
+}));

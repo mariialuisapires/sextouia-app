@@ -4,7 +4,6 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -15,12 +14,13 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Overline } from '@/components/overline';
 import { ProgressBar } from '@/components/progress-bar';
 import { WeekDays } from '@/components/week-strip';
-import { display, fonts, pill, theme } from '@/constants/theme';
+import { display, fonts, pill } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { todayIso, weekStartOf } from '@/utils/date';
 
@@ -51,6 +51,8 @@ function buildPages(): Page[] {
 }
 
 export default function BoasVindas() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { finishWelcome } = useSession();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -123,6 +125,8 @@ export default function BoasVindas() {
 
 /** Tela 1: a semana de segunda a domingo e um mini saldo. */
 function WeekArt({ weekStart, today }: { weekStart: string; today: string }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
     <View style={styles.artStack}>
       <WeekDays weekStart={weekStart} today={today} />
@@ -137,6 +141,8 @@ function WeekArt({ weekStart, today }: { weekStart: string; today: string }) {
 
 /** Tela 2: as três formas de lançar (à mão, extrato e IA). */
 function ActionsArt() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
     <View style={styles.tiles}>
       <ArtTile glyph="+" label="À mão" tile={styles.tileAccent} color={theme.acInk} />
@@ -148,6 +154,8 @@ function ActionsArt() {
 
 /** Tela 3: meta com barra e uma conquista. */
 function GoalsArt() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
     <View style={styles.artStack}>
       <Card gap={10}>
@@ -167,6 +175,7 @@ function GoalsArt() {
 }
 
 function ArtTile({ glyph, label, tile, color }: { glyph: string; label: string; tile: ViewStyle; color: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.tileWrap}>
       <View style={[styles.tile, tile]}>
@@ -177,43 +186,43 @@ function ArtTile({ glyph, label, tile, color }: { glyph: string; label: string; 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   pressed: { opacity: 0.7 },
 
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24, minHeight: 44 },
-  brand: display(24),
-  brandIa: { color: theme.acTx },
-  skip: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: pill, borderWidth: 1.5, borderColor: theme.ln },
-  skipText: { fontSize: 14, fontFamily: fonts.bold, color: theme.ink },
+  brand: { ...display(24), color: t.ink },
+  brandIa: { color: t.acTx },
+  skip: { paddingVertical: 8, paddingHorizontal: 16, borderRadius: pill, borderWidth: 1.5, borderColor: t.ln },
+  skipText: { fontSize: 14, fontFamily: fonts.bold, color: t.ink },
 
   pager: { flex: 1 },
   page: { paddingHorizontal: 24, justifyContent: 'center', gap: 12 },
   art: { marginBottom: 28 },
-  title: display(40, 44),
-  text: { fontSize: 16, lineHeight: 24, fontFamily: fonts.medium, color: theme.mut },
+  title: { ...display(40, 44), color: t.ink },
+  text: { fontSize: 16, lineHeight: 24, fontFamily: fonts.medium, color: t.mut },
 
   bottom: { paddingHorizontal: 24, gap: 20 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
-  dot: { width: 8, height: 8, borderRadius: pill, backgroundColor: theme.ln },
-  dotOn: { width: 24, backgroundColor: theme.ac },
+  dot: { width: 8, height: 8, borderRadius: pill, backgroundColor: t.ln },
+  dotOn: { width: 24, backgroundColor: t.ac },
 
   artStack: { gap: 14 },
-  heroLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.heroMut },
-  heroValue: { ...display(30, 34), color: theme.heroInk },
+  heroLabel: { fontSize: 13, fontFamily: fonts.semibold, color: t.heroMut },
+  heroValue: { ...display(30, 34), color: t.heroInk },
   heroBar: { marginTop: 8 },
 
   tiles: { flexDirection: 'row', gap: 12 },
   tileWrap: { flex: 1, alignItems: 'center', gap: 10 },
   tile: { width: 84, height: 84, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
-  tileAccent: { backgroundColor: theme.ac },
-  tileAi: { backgroundColor: theme.aiBg },
-  tilePlain: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln },
+  tileAccent: { backgroundColor: t.ac },
+  tileAi: { backgroundColor: t.aiBg },
+  tilePlain: { backgroundColor: t.sf, borderWidth: 1, borderColor: t.ln },
   glyph: { fontSize: 34, fontFamily: fonts.display },
-  tileLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.ink },
+  tileLabel: { fontSize: 13, fontFamily: fonts.semibold, color: t.ink },
 
   goalRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   goalEmoji: { fontSize: 26 },
-  goalTitle: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  goalPct: { ...display(24), color: theme.acTx },
-});
+  goalTitle: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  goalPct: { ...display(24), color: t.acTx },
+}));

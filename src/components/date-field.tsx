@@ -1,7 +1,8 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
-import { fonts, radiusInput, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { fonts, radiusInput } from '@/constants/theme';
 import { formatFullDate, fromIsoDate, toIsoDate } from '@/utils/date';
 
 type Props = {
@@ -20,6 +21,8 @@ type Props = {
 
 /** Campo de data no estilo do TextField, com o seletor nativo do iOS/Android (tema escuro). */
 export function DateField({ label, value, onChange, minimumDate, maximumDate, optional = false, hint, error }: Props) {
+  const styles = useStyles();
+  const { theme, scheme } = useTheme();
   const initial = value ? fromIsoDate(value) : (minimumDate ?? new Date());
 
   function openAndroid() {
@@ -50,7 +53,7 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
               mode="date"
               display="compact"
               locale="pt-BR"
-              themeVariant="dark"
+              themeVariant={scheme}
               minimumDate={minimumDate}
               maximumDate={maximumDate}
               accentColor={theme.ac}
@@ -77,27 +80,27 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   wrap: { gap: 8 },
-  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
   input: {
     minHeight: 54,
     justifyContent: 'center',
     paddingHorizontal: 18,
-    backgroundColor: theme.sf2,
+    backgroundColor: t.sf2,
     borderWidth: 1.5,
     borderColor: 'transparent',
     borderRadius: radiusInput,
   },
-  empty: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: theme.mut, alignItems: 'center' },
-  emptyText: { fontSize: 15, fontFamily: fonts.semibold, color: theme.ink },
+  empty: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: t.mut, alignItems: 'center' },
+  emptyText: { fontSize: 15, fontFamily: fonts.semibold, color: t.ink },
   pressed: { opacity: 0.7 },
   iosBox: { alignItems: 'flex-start', paddingHorizontal: 8 },
-  inputError: { borderColor: theme.neg },
-  value: { fontSize: 15, fontFamily: fonts.medium, color: theme.ink },
-  clear: { fontSize: 13, fontFamily: fonts.bold, color: theme.neg },
-  hint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
-  error: { fontSize: 12, fontFamily: fonts.semibold, color: theme.neg },
-});
+  inputError: { borderColor: t.neg },
+  value: { fontSize: 15, fontFamily: fonts.medium, color: t.ink },
+  clear: { fontSize: 13, fontFamily: fonts.bold, color: t.neg },
+  hint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 12, fontFamily: fonts.semibold, color: t.neg },
+}));

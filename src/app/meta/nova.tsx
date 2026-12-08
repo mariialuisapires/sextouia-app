@@ -2,9 +2,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
@@ -12,7 +13,7 @@ import { DateField } from '@/components/date-field';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { MoneyField } from '@/components/money-field';
 import { TextField } from '@/components/text-field';
-import { fonts, pill, theme } from '@/constants/theme';
+import { fonts, pill } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { createGoal, getGoal, GOAL_EMOJIS, goalKeys, updateGoal, type Goal, type GoalInput } from '@/services/goals';
@@ -20,6 +21,8 @@ import { fromIsoDate, todayIso } from '@/utils/date';
 import { parseMoney, toMoneyInput } from '@/utils/money';
 
 export default function NovaMeta() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const existing = useQuery({ queryKey: goalKeys.detail(id ?? ''), queryFn: () => getGoal(id!), enabled: !!id });
 
@@ -57,6 +60,7 @@ function toFormValues(g?: Goal): FormValues {
 }
 
 function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { show } = useToast();
@@ -167,8 +171,8 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   loading: { marginTop: 40 },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
   emojiCard: { alignItems: 'center' },
@@ -176,7 +180,7 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 26,
-    backgroundColor: theme.ac,
+    backgroundColor: t.ac,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -191,7 +195,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emojiSelected: { backgroundColor: theme.sf2, borderColor: theme.ink },
+  emojiSelected: { backgroundColor: t.sf2, borderColor: t.ink },
   emoji: { fontSize: 22 },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 8 },
-});
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 8 },
+}));

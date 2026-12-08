@@ -2,16 +2,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { MoneyField } from '@/components/money-field';
 import { TextField } from '@/components/text-field';
-import { fonts, theme } from '@/constants/theme';
+import { fonts } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
@@ -27,6 +28,7 @@ export default function Renda() {
 }
 
 function RendaForm({ user }: { user: User }) {
+  const styles = useStyles();
   const { updateUser } = useSession();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -85,9 +87,9 @@ function RendaForm({ user }: { user: User }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
-  hint: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
-});
+  hint: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
+}));

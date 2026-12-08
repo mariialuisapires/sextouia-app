@@ -1,7 +1,8 @@
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { Chip } from '@/components/chip';
-import { fonts, theme } from '@/constants/theme';
+import { fonts } from '@/constants/theme';
 import type { Category } from '@/services/categories';
 import { categoryEmoji } from '@/utils/category-icons';
 
@@ -17,6 +18,8 @@ type Props = {
  * a transação fica "não categorizada".
  */
 export function CategoryPicker({ categories, value, onChange, label = 'Categoria (opcional)' }: Props) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
@@ -41,9 +44,9 @@ export function CategoryPicker({ categories, value, onChange, label = 'Categoria
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   wrap: { gap: 10 },
-  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: t.mut },
   loading: { alignSelf: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-});
+}));

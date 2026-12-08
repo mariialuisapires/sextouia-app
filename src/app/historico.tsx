@@ -1,13 +1,14 @@
 // Perfil → Histórico de semanas (tela 16, GET /api/budgets). Tocar numa semana abre as transações dela.
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Badge } from '@/components/badge';
 import { Card } from '@/components/card';
-import { display, fonts, theme } from '@/constants/theme';
+import { display, fonts } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getBudgets, type Budget } from '@/services/budgets';
 import { formatWeekRange } from '@/utils/date';
@@ -18,6 +19,8 @@ const CHART_HEIGHT = 140;
 const DASHES = 28;
 
 export default function Historico() {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const weeks = useQuery({ queryKey: [...budgetKeys.all, 'list'], queryFn: getBudgets });
 
@@ -70,6 +73,8 @@ export default function Historico() {
 
 /** Barras das últimas 6 semanas (mais antiga → atual) com a linha tracejada do orçamento atual. */
 function WeeksChart({ weeks }: { weeks: Budget[] }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const recent = [...weeks].sort((a, b) => a.weekStart.localeCompare(b.weekStart)).slice(-CHART_WEEKS);
   const latest = recent[recent.length - 1];
   const budget = latest.totalBudget;
@@ -116,6 +121,8 @@ function WeeksChart({ weeks }: { weeks: Budget[] }) {
 }
 
 function WeekRow({ week: w }: { week: Budget }) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const over = w.totalSpent > w.totalBudget;
   const active = w.status === 'active';
   const badge = active
@@ -142,31 +149,31 @@ function WeekRow({ week: w }: { week: Budget }) {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   loading: { marginTop: 40 },
 
   summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  summaryNumber: display(52, 56),
-  summaryOf: { ...display(22), color: theme.mut },
-  summaryText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
+  summaryNumber: { ...display(52, 56), color: t.ink },
+  summaryOf: { ...display(22), color: t.mut },
+  summaryText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.mut },
 
   chartHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  chartTitle: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  chartLegend: { fontSize: 11, fontFamily: fonts.semibold, color: theme.mut },
+  chartTitle: { fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  chartLegend: { fontSize: 11, fontFamily: fonts.semibold, color: t.mut },
   chart: { height: CHART_HEIGHT, flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   budgetLine: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', gap: 4, zIndex: 1 },
-  dash: { flex: 1, height: 1.5, backgroundColor: theme.mut, opacity: 0.7 },
+  dash: { flex: 1, height: 1.5, backgroundColor: t.mut, opacity: 0.7 },
   column: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '70%', borderRadius: 8 },
   labels: { flexDirection: 'row', gap: 10 },
-  label: { flex: 1, textAlign: 'center', fontSize: 10, fontFamily: fonts.bold, color: theme.mut },
-  labelCurrent: { color: theme.acTx },
+  label: { flex: 1, textAlign: 'center', fontSize: 10, fontFamily: fonts.bold, color: t.mut },
+  labelCurrent: { color: t.acTx },
 
   list: { gap: 10 },
   rowHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  week: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
-  amounts: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, fontVariant: ['tabular-nums'] },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
-});
+  week: { flex: 1, fontSize: 15, fontFamily: fonts.bold, color: t.ink },
+  amounts: { fontSize: 13, fontFamily: fonts.medium, color: t.mut, fontVariant: ['tabular-nums'] },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center', margin: 20 },
+}));

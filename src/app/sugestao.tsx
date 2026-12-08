@@ -1,15 +1,16 @@
 // Sugestão da IA (tela 08): análise da semana, dicas e feedback útil / não útil.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { makeStyles, useTheme } from '@/contexts/theme';
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Overline } from '@/components/overline';
-import { display, fonts, pill, radius, radiusHero, theme } from '@/constants/theme';
+import { display, fonts, pill, radius, radiusHero } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import {
   generateSuggestion,
@@ -24,6 +25,7 @@ import { markAnalysisSeen, onboardingKeys, type OnboardingLocal } from '@/servic
 import { formatShortDate } from '@/utils/date';
 
 export default function Sugestao() {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
   const { session } = useSession();
@@ -101,6 +103,8 @@ type AnalysisProps = {
 };
 
 function Analysis({ batch, sendingFeedback, feedbackError, onFeedback }: AnalysisProps) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   const isAlert = batch.headline.type === 'alert';
 
   return (
@@ -125,7 +129,7 @@ function Analysis({ batch, sendingFeedback, feedbackError, onFeedback }: Analysi
       <Card gap={8}>
         <Overline color={theme.acTx}>Insight principal</Overline>
         <Text style={styles.insightText}>
-          <Text style={styles.strong}>{batch.insight.title}. </Text>
+          {batch.insight.title.trim() ? <Text style={styles.strong}>{batch.insight.title.trim()}. </Text> : null}
           {batch.insight.text}
         </Text>
       </Card>
@@ -140,7 +144,7 @@ function Analysis({ batch, sendingFeedback, feedbackError, onFeedback }: Analysi
               <Text style={styles.tipNumText}>{i + 1}</Text>
             </View>
             <Text style={styles.tipText}>
-              <Text style={styles.strong}>{tip.title}. </Text>
+              {tip.title.trim() ? <Text style={styles.strong}>{tip.title.trim()}. </Text> : null}
               {tip.text}
             </Text>
           </Card>
@@ -179,6 +183,7 @@ function Analysis({ batch, sendingFeedback, feedbackError, onFeedback }: Analysi
 
 /** Enquanto a IA analisa: blocos cinza pulsando no lugar do hero, do insight e das dicas. */
 function Skeleton() {
+  const styles = useStyles();
   const opacity = useSharedValue(0.5);
   useEffect(() => {
     opacity.set(withRepeat(withTiming(1, { duration: 700 }), -1, true));
@@ -197,12 +202,12 @@ function Skeleton() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.bg },
+const useStyles = makeStyles((t) => ({
+  screen: { flex: 1, backgroundColor: t.bg },
   content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
   flex: { flex: 1 },
 
-  hero: { backgroundColor: theme.ai, borderRadius: radiusHero, padding: 22, gap: 8 },
+  hero: { backgroundColor: t.ai, borderRadius: radiusHero, padding: 22, gap: 8 },
   heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   heroOverline: {
     flexShrink: 1,
@@ -210,31 +215,31 @@ const styles = StyleSheet.create({
     fontFamily: fonts.extrabold,
     letterSpacing: 1.3,
     textTransform: 'uppercase',
-    color: theme.aiInk,
+    color: t.aiInk,
   },
-  confidence: { borderWidth: 1.5, borderColor: theme.aiInk, borderRadius: pill, paddingVertical: 3, paddingHorizontal: 10 },
-  confidenceText: { fontSize: 11, fontFamily: fonts.extrabold, color: theme.aiInk },
-  heroPeriod: { fontSize: 12, fontFamily: fonts.semibold, color: theme.aiInk, opacity: 0.7 },
-  heroTitle: { ...display(34, 38), color: theme.aiInk, marginTop: 6 },
-  heroText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.aiInk, opacity: 0.8 },
+  confidence: { borderWidth: 1.5, borderColor: t.aiInk, borderRadius: pill, paddingVertical: 3, paddingHorizontal: 10 },
+  confidenceText: { fontSize: 11, fontFamily: fonts.extrabold, color: t.aiInk },
+  heroPeriod: { fontSize: 12, fontFamily: fonts.semibold, color: t.aiInk, opacity: 0.7 },
+  heroTitle: { ...display(34, 38), color: t.aiInk, marginTop: 6 },
+  heroText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.aiInk, opacity: 0.8 },
 
-  insightText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.medium, color: theme.mut },
-  strong: { fontFamily: fonts.bold, color: theme.ink },
+  insightText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.medium, color: t.mut },
+  strong: { fontFamily: fonts.bold, color: t.ink },
 
-  sectionTitle: { ...display(22), marginTop: 4 },
+  sectionTitle: { ...display(22), marginTop: 4, color: t.ink },
   tips: { gap: 10 },
   tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
-  tipNum: { width: 32, height: 32, borderRadius: pill, backgroundColor: theme.ac, alignItems: 'center', justifyContent: 'center' },
-  tipNumText: { fontSize: 14, fontFamily: fonts.extrabold, color: theme.acInk },
-  tipText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
+  tipNum: { width: 32, height: 32, borderRadius: pill, backgroundColor: t.ac, alignItems: 'center', justifyContent: 'center' },
+  tipNumText: { fontSize: 14, fontFamily: fonts.extrabold, color: t.acInk },
+  tipText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.mut },
 
   feedback: { flexDirection: 'row', gap: 10 },
-  thanks: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
-  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  thanks: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: t.mut, textAlign: 'center' },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
 
   skeleton: { gap: 14 },
-  skeletonText: { fontSize: 13, fontFamily: fonts.bold, color: theme.ai, textAlign: 'center' },
-  skeletonHero: { height: 200, borderRadius: radiusHero, backgroundColor: theme.aiBg },
-  skeletonCard: { height: 96, borderRadius: radius, backgroundColor: theme.sf2 },
-  skeletonLine: { height: 64, borderRadius: radius, backgroundColor: theme.sf },
-});
+  skeletonText: { fontSize: 13, fontFamily: fonts.bold, color: t.ai, textAlign: 'center' },
+  skeletonHero: { height: 200, borderRadius: radiusHero, backgroundColor: t.aiBg },
+  skeletonCard: { height: 96, borderRadius: radius, backgroundColor: t.sf2 },
+  skeletonLine: { height: 64, borderRadius: radius, backgroundColor: t.sf },
+}));

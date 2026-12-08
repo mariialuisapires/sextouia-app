@@ -1,6 +1,7 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { fonts, pill, theme } from '@/constants/theme';
+import { makeStyles, useTheme } from '@/contexts/theme';
+import { fonts, pill } from '@/constants/theme';
 
 type Props = {
   label: string;
@@ -10,17 +11,19 @@ type Props = {
 };
 
 /** Selo pequeno em pílula (origem da categoria, status da semana). */
-export function Badge({ label, color = theme.mut, background = theme.sf2 }: Props) {
+export function Badge({ label, color, background }: Props) {
+  const styles = useStyles();
+  const { theme } = useTheme();
   return (
-    <View style={[styles.badge, { backgroundColor: background }]}>
-      <Text style={[styles.text, { color }]} numberOfLines={1}>
+    <View style={[styles.badge, { backgroundColor: background ?? theme.sf2 }]}>
+      <Text style={[styles.text, { color: color ?? theme.mut }]} numberOfLines={1}>
         {label}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((t) => ({
   badge: { alignSelf: 'flex-start', paddingVertical: 3, paddingHorizontal: 9, borderRadius: pill },
   text: { fontSize: 10, fontFamily: fonts.extrabold, letterSpacing: 0.6 },
-});
+}));

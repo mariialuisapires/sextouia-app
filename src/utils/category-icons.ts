@@ -1,5 +1,3 @@
-import { theme } from '@/constants/theme';
-
 // O banco guarda o nome do ícone (categories.icon); o app mostra emojis.
 const EMOJI_BY_ICON: Record<string, string> = {
   utensils: '🍔', // Alimentação
@@ -52,7 +50,7 @@ export function categoryColor(category: CategoryLike): string | null {
   return category.color;
 }
 
-/** Fundo do ícone: a cor da categoria com 18% de opacidade ("#FF7A59" → "#FF7A592E"). Sem categoria: sf2. */
-export function categoryBackground(color: string | undefined | null): string {
-  return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? `${color}2E` : theme.sf2;
+/** Fundo do ícone: a cor da categoria com 18% de opacidade ("#FF7A59" → "#FF7A592E"). Sem categoria: `fallback` (sf2). */
+export function categoryBackground(color: string | undefined | null, fallback: string): string {
+  return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? `${color}2E` : fallback;
 }
