@@ -11,6 +11,7 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
+import { IncomeOriginPicker } from '@/components/income-origin-picker';
 import { Overline } from '@/components/overline';
 import { fonts, radius, type Theme } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
@@ -144,12 +145,21 @@ export default function Categorizacao() {
                 open={openId === t.id}
                 saving={assign.isPending && assign.variables.t.id === t.id}
                 onPress={() => toggle(t)}>
-                <CategoryPicker
-                  label="Escolha a categoria"
-                  categories={categories.data}
-                  value={t.category ? t.category.id : null}
-                  onChange={(categoryId) => assign.mutate({ t, categoryId })}
-                />
+                {/* Receita tem origem (Salário, Freela, Rendimentos, Outra entrada), não categoria de gasto. */}
+                {t.type === 'income' ? (
+                  <IncomeOriginPicker
+                    categories={categories.data}
+                    value={t.category ? t.category.id : null}
+                    onChange={(categoryId) => assign.mutate({ t, categoryId })}
+                  />
+                ) : (
+                  <CategoryPicker
+                    label="Escolha a categoria"
+                    categories={categories.data}
+                    value={t.category ? t.category.id : null}
+                    onChange={(categoryId) => assign.mutate({ t, categoryId })}
+                  />
+                )}
               </CatRow>
             ))}
           </View>
@@ -194,7 +204,7 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
         style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityHint="Abre as categorias">
+        accessibilityHint={isIncome ? 'Abre as origens da entrada' : 'Abre as categorias'}>
         <View style={styles.info}>
           <Text style={styles.desc} numberOfLines={1}>
             {t.description.toUpperCase()}
@@ -207,7 +217,9 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
               <Badge label={badge.label} color={theme[badge.color]} background={theme[badge.background]} />
             </View>
           ) : (
-            <Text style={styles.catPending}>Não identificado — toque para categorizar</Text>
+            <Text style={styles.catPending}>
+              {isIncome ? 'Origem não identificada — toque para escolher' : 'Não identificado — toque para categorizar'}
+            </Text>
           )}
         </View>
         {saving ? (
