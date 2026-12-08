@@ -1,14 +1,17 @@
-// Importar Extrato (protótipo, tela 6): OFX ou CSV → importa → categoriza automaticamente.
+// Importar Extrato (tela 06): OFX ou CSV → importa → categoriza automaticamente.
 import { useQueryClient } from '@tanstack/react-query';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
-import { colors, fonts, radius } from '@/constants/theme';
+import { Card } from '@/components/card';
+import { Toggle } from '@/components/toggle';
+import { display, fonts, pill, radius, theme } from '@/constants/theme';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import {
@@ -25,9 +28,24 @@ import { formatShortDate, weekStartOf } from '@/utils/date';
 type Step = 'idle' | 'importing' | 'categorizing';
 type Outcome = { fileName: string; imported: ImportResult; categorized: CategorizeResult | null };
 
+const HOW_IT_WORKS = [
+  'Exporte o extrato do seu banco (OFX ou CSV)',
+  'Selecione o arquivo aqui',
+  'O SextouIA categoriza automaticamente seus gastos',
+  'Revise as categorias antes de confirmar',
+];
+
+const MONO = Platform.select({ ios: 'Menlo', default: 'monospace' });
+
+/** 1 → "1 transação importada"; 3 → "3 transações importadas". */
+function count(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 export default function Importar() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
   const [creditCard, setCreditCard] = useState(false);
   const [step, setStep] = useState<Step>('idle');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -61,6 +79,7 @@ export default function Importar() {
       setOutcome({ fileName: file.name, imported, categorized });
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      show('Extrato processado');
 
       // Como no protótipo: depois de importar, abre a revisão das categorias.
       if (imported.imported > 0) {
@@ -78,61 +97,61 @@ export default function Importar() {
 
   return (
     <View style={styles.screen}>
-      <BackHeader title="Importar Extrato" fallbackHref="/" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        {/* .upload-zone */}
+      <BackHeader title="Importar extrato" fallbackHref="/" />
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         <Pressable
           onPress={pickAndImport}
           disabled={busy}
-          style={({ pressed }) => [styles.uploadZone, pressed && styles.uploadPressed]}
+          style={({ pressed }) => [styles.upload, pressed && styles.uploadPressed]}
           accessibilityRole="button"
-          accessibilityLabel="Selecionar arquivo do extrato">
-          {busy ? (
-            <>
-              <ActivityIndicator color={colors.primary} size="large" />
-              <Text style={styles.uploadTitle}>
-                {step === 'importing' ? 'Importando extrato…' : 'Categorizando seus gastos…'}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.uploadIcon}>📂</Text>
-              <Text style={styles.uploadTitle}>Toque para selecionar arquivo</Text>
-              <Text style={styles.uploadHint}>Formatos aceitos: OFX ou CSV</Text>
-            </>
-          )}
+          accessibilityLabel="Selecionar arquivo do extrato"
+          accessibilityState={{ busy }}>
+          <View style={styles.uploadCircle}>
+            {busy ? <ActivityIndicator color={theme.acInk} /> : <Text style={styles.uploadArrow}>↑</Text>}
+          </View>
+          <Text style={styles.uploadTitle}>
+            {step === 'importing'
+              ? 'Processando extrato…'
+              : step === 'categorizing'
+                ? 'Categorizando seus gastos…'
+                : 'Toque para selecionar arquivo'}
+          </Text>
+          <Text style={styles.uploadHint}>Formatos aceitos: OFX ou CSV</Text>
         </Pressable>
 
-        <View style={styles.switchRow}>
-          <View style={styles.switchText}>
-            <Text style={styles.switchLabel}>É fatura de cartão de crédito (CSV)</Text>
-            <Text style={styles.switchHint}>Marque se, no seu CSV, as compras aparecem com valor positivo.</Text>
+        <Card style={styles.toggleRow}>
+          <View style={styles.flex}>
+            <Text style={styles.toggleLabel}>É fatura de cartão de crédito (CSV)</Text>
+            <Text style={styles.toggleHint}>Ligue se, no seu CSV, as compras aparecem com valor positivo.</Text>
           </View>
-          <Switch
+          <Toggle
             value={creditCard}
             onValueChange={setCreditCard}
-            trackColor={{ true: colors.primary, false: colors.border }}
             disabled={busy}
+            accessibilityLabel="É fatura de cartão de crédito"
           />
-        </View>
+        </Card>
 
         {error ? (
-          <View style={[styles.card, styles.errorCard]}>
+          <Card>
             <Text style={styles.errorText}>{error}</Text>
-          </View>
+          </Card>
         ) : null}
 
         {outcome ? <ImportSummary outcome={outcome} /> : null}
 
-        {/* .card.card-accent */}
-        <View style={[styles.card, styles.cardAccent]}>
-          <Text style={styles.howTitle}>Como funciona?</Text>
-          <Text style={styles.howText}>
-            1. Exporte o extrato do seu banco (OFX ou CSV){'\n'}
-            2. Selecione o arquivo aqui{'\n'}
-            3. O SextouIA categoriza automaticamente seus gastos{'\n'}
-            4. Revise as categorias na lista de transações
+        <View style={styles.how}>
+          <Text style={styles.howTitle} accessibilityRole="header">
+            Como funciona?
           </Text>
+          {HOW_IT_WORKS.map((text, i) => (
+            <View key={text} style={styles.howRow}>
+              <View style={styles.howNumber}>
+                <Text style={styles.howNumberText}>{i + 1}</Text>
+              </View>
+              <Text style={styles.howText}>{text}</Text>
+            </View>
+          ))}
           <Text style={styles.howNote}>Pode importar o mesmo extrato de novo: o que já foi importado é ignorado.</Text>
         </View>
       </ScrollView>
@@ -143,53 +162,71 @@ export default function Importar() {
 function ImportSummary({ outcome }: { outcome: Outcome }) {
   const { fileName, imported: r, categorized } = outcome;
   const period = r.from !== null && r.to !== null ? `${formatShortDate(r.from)} a ${formatShortDate(r.to)}` : null;
-
-  const lines: string[] = [];
-  if (categorized !== null) {
-    lines.push(`🏷️ ${categorized.categorized} categorizada(s) automaticamente`);
-    if (categorized.remaining > 0) lines.push(`⚠️ ${categorized.remaining} ainda sem categoria`);
-  }
-  if (r.duplicates > 0) lines.push(`↩️ ${r.duplicates} já existia(m) e foi(ram) ignorada(s)`);
-  if (r.skippedFuture > 0) lines.push(`📅 ${r.skippedFuture} com data futura ignorada(s)`);
   const skipped = r.skipped ?? 0;
+  const ok = r.imported > 0;
+
+  const dots: { color: string; text: string }[] = [];
+  if (categorized !== null) {
+    dots.push({ color: theme.pos, text: count(categorized.categorized, 'categorizada', 'categorizadas') });
+    if (categorized.remaining > 0) {
+      dots.push({ color: theme.warn, text: count(categorized.remaining, 'sem categoria', 'sem categoria') });
+    }
+  }
+  if (r.duplicates > 0) dots.push({ color: theme.mut, text: count(r.duplicates, 'já existia (ignorada)', 'já existiam (ignoradas)') });
+  if (r.skippedFuture > 0) dots.push({ color: theme.mut, text: count(r.skippedFuture, 'com data futura (ignorada)', 'com data futura (ignoradas)') });
 
   return (
-    <View style={styles.card}>
-      <View style={styles.resultHeader}>
-        <View style={styles.resultIcon}>
-          <Text style={styles.resultEmoji}>{r.imported > 0 ? '✅' : skipped > 0 ? '⚠️' : 'ℹ️'}</Text>
+    <>
+      <Card gap={14}>
+        <View style={styles.resultHeader}>
+          <View style={[styles.resultIcon, { backgroundColor: ok ? theme.pos : theme.sf2 }]}>
+            <Text style={[styles.resultIconText, { color: ok ? theme.bg : theme.mut }]}>{ok ? '✓' : 'i'}</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.resultName} numberOfLines={1}>
+              {fileName}
+            </Text>
+            <Text style={styles.resultSub}>
+              {count(r.imported, 'transação importada', 'transações importadas')}
+              {period ? ` · ${period}` : ''}
+            </Text>
+          </View>
         </View>
-        <View style={styles.resultInfo}>
-          <Text style={styles.resultName} numberOfLines={1}>
-            {fileName}
-          </Text>
-          <Text style={styles.resultSub}>
-            {r.imported} transação(ões) importada(s){period ? ` · ${period}` : ''}
-          </Text>
-        </View>
-      </View>
 
-      {lines.map((l) => (
-        <Text key={l} style={styles.resultLine}>
-          {l}
-        </Text>
-      ))}
+        {dots.length > 0 ? (
+          <View style={styles.dots}>
+            {dots.map((d) => (
+              <View key={d.text} style={styles.dotRow}>
+                <View style={[styles.dot, { backgroundColor: d.color }]} />
+                <Text style={styles.dotText}>{d.text}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.resultActions}>
+          {r.to !== null ? (
+            <Button
+              title="Ver transações"
+              compact
+              style={styles.flex}
+              onPress={() => router.navigate({ pathname: '/transacoes', params: { semana: weekStartOf(r.to!) } })}
+            />
+          ) : null}
+          {categorized !== null ? (
+            <Button
+              title="Revisar categorias"
+              variant="secondary"
+              compact
+              style={styles.flex}
+              onPress={() => router.push('/categorizacao')}
+            />
+          ) : null}
+        </View>
+      </Card>
 
       {skipped > 0 ? <SkippedWarning total={skipped} items={r.skippedLines ?? []} format={r.format} /> : null}
-
-      <View style={styles.resultActions}>
-        {r.to !== null ? (
-          <Button
-            title="Ver transações"
-            variant="secondary"
-            onPress={() => router.navigate({ pathname: '/transacoes', params: { semana: weekStartOf(r.to!) } })}
-          />
-        ) : null}
-        {categorized !== null ? (
-          <Button title="Revisar categorias" variant="outline" onPress={() => router.push('/categorizacao')} />
-        ) : null}
-      </View>
-    </View>
+    </>
   );
 }
 
@@ -198,82 +235,81 @@ function SkippedWarning({ total, items, format }: { total: number; items: Skippe
   const shown = items.slice(0, 5);
   const label = format === 'csv' ? 'Linha' : 'Lançamento';
   return (
-    <View style={styles.warning}>
+    <Card variant="warn" gap={8}>
       <Text style={styles.warningTitle}>
-        ⚠️ {total} linha(s) do arquivo não foi(ram) importada(s)
+        {total === 1 ? '1 linha do arquivo não foi importada' : `${total} linhas do arquivo não foram importadas`}
       </Text>
       <Text style={styles.warningText}>Confira no extrato do banco e lance à mão se forem gastos de verdade.</Text>
-      {shown.map((l) => (
-        <Text key={`${l.position}-${l.reason}`} style={styles.warningItem} numberOfLines={2}>
-          {label} {l.position} · {l.reason}
-          {l.preview ? ` · ${l.preview}` : ''}
-        </Text>
-      ))}
+      <View style={styles.warningList}>
+        {shown.map((l) => (
+          <Text key={`${l.position}-${l.reason}`} style={styles.warningItem} numberOfLines={2}>
+            {label} {l.position} · {l.reason}
+            {l.preview ? ` · ${l.preview}` : ''}
+          </Text>
+        ))}
+      </View>
       {total > shown.length ? <Text style={styles.warningText}>+ {total - shown.length} outra(s)</Text> : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
-  uploadZone: {
-    borderWidth: 2,
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
+  flex: { flex: 1, minWidth: 0 },
+
+  upload: {
+    backgroundColor: theme.sf,
+    borderWidth: 1.5,
     borderStyle: 'dashed',
-    borderColor: colors.border,
+    borderColor: theme.mut,
     borderRadius: radius,
-    paddingVertical: 40,
+    paddingVertical: 36,
     paddingHorizontal: 20,
     alignItems: 'center',
-    gap: 4,
-  },
-  uploadPressed: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
-  uploadIcon: { fontSize: 40, marginBottom: 8 },
-  uploadTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, marginTop: 4 },
-  uploadHint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  switchText: { flex: 1 },
-  switchLabel: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text },
-  switchHint: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 2 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
     gap: 6,
   },
-  cardAccent: { borderLeftWidth: 4, borderLeftColor: colors.primary },
-  howTitle: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text },
-  howText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
-  howNote: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 4 },
-  errorCard: { borderColor: colors.red, backgroundColor: colors.redBg },
-  errorText: { fontSize: 13, fontFamily: fonts.medium, color: colors.red },
-  resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
-  resultIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: colors.greenBg,
+  uploadPressed: { borderColor: theme.ac },
+  uploadCircle: {
+    width: 56,
+    height: 56,
+    borderRadius: pill,
+    backgroundColor: theme.ac,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 8,
   },
-  resultEmoji: { fontSize: 18 },
-  resultInfo: { flex: 1, minWidth: 0 },
-  resultName: { fontSize: 14, fontFamily: fonts.semibold, color: colors.text },
-  resultSub: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted },
-  resultLine: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary },
-  resultActions: { gap: 8, marginTop: 8 },
-  warning: {
-    backgroundColor: colors.orangeBg,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.orange,
-    borderRadius: 10,
-    padding: 12,
-    gap: 4,
-    marginTop: 6,
-  },
-  warningTitle: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text },
-  warningText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
-  warningItem: { fontSize: 12, fontFamily: fonts.medium, color: colors.text },
+  uploadArrow: { ...display(26), color: theme.acInk },
+  uploadTitle: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink },
+  uploadHint: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
+
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  toggleLabel: { fontSize: 14, fontFamily: fonts.bold, color: theme.ink },
+  toggleHint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut, marginTop: 3 },
+
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg },
+
+  resultHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  resultIcon: { width: 40, height: 40, borderRadius: pill, alignItems: 'center', justifyContent: 'center' },
+  resultIconText: { fontSize: 18, fontFamily: fonts.extrabold },
+  resultName: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink },
+  resultSub: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, marginTop: 2 },
+  dots: { gap: 8 },
+  dotRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 8, height: 8, borderRadius: pill },
+  dotText: { fontSize: 13, fontFamily: fonts.medium, color: theme.ink },
+  resultActions: { flexDirection: 'row', gap: 10 },
+
+  warningTitle: { fontSize: 14, fontFamily: fonts.bold, color: theme.warn },
+  warningText: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
+  warningList: { gap: 4 },
+  warningItem: { fontSize: 10.5, lineHeight: 15, fontFamily: MONO, color: theme.ink },
+
+  how: { gap: 12, marginTop: 4 },
+  howTitle: display(20),
+  howRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  howNumber: { width: 28, height: 28, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  howNumberText: { fontSize: 12, fontFamily: fonts.extrabold, color: theme.ink },
+  howText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.ink },
+  howNote: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
 });

@@ -1,21 +1,24 @@
 import {
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-  Inter_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/inter';
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope';
+import { SpaceGrotesk_500Medium, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SplashScreen, Stack } from 'expo-router';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { theme } from '@/constants/theme';
 import { SessionProvider, useSession } from '@/contexts/session';
+import { ToastProvider } from '@/contexts/toast';
 import { warmUpApi } from '@/services/api';
 
-// Mantém a splash até carregar a fonte e saber se há sessão salva (evita piscar a tela de login).
+// Mantém a splash até carregar as fontes e saber se há sessão salva (evita piscar a tela de login).
 void SplashScreen.preventAutoHideAsync();
 
 // Acorda o servidor gratuito do Render enquanto a splash aparece.
@@ -31,11 +34,13 @@ focusManager.setEventListener((setFocused) => {
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-    Inter_800ExtraBold,
+    SpaceGrotesk_500Medium,
+    SpaceGrotesk_700Bold,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
   });
 
   // Se a fonte falhar, seguimos com a fonte do sistema em vez de travar na splash.
@@ -44,9 +49,12 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
-        <StatusBar style="dark" />
-        <SplashScreenController />
-        <RootNavigator />
+        <ToastProvider>
+          {/* Tema escuro: texto claro na barra de status em todas as telas. */}
+          <StatusBar style="light" />
+          <SplashScreenController />
+          <RootNavigator />
+        </ToastProvider>
       </SessionProvider>
     </QueryClientProvider>
   );
@@ -69,7 +77,7 @@ function RootNavigator() {
   const { session } = useSession();
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
       <Stack.Protected guard={!!session} redirectTo="/login">
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="transacao/nova" />

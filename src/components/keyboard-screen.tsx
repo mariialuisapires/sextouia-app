@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors } from '@/constants/theme';
+import { theme } from '@/constants/theme';
 
 type Props = PropsWithChildren<{ contentStyle?: StyleProp<ViewStyle> }>;
 
@@ -13,6 +13,7 @@ export function KeyboardScreen({ children, contentStyle }: Props) {
         style={styles.flex}
         contentContainerStyle={[styles.content, contentStyle]}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         showsVerticalScrollIndicator={false}>
         {children}
       </ScrollView>
@@ -21,6 +22,6 @@ export function KeyboardScreen({ children, contentStyle }: Props) {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1, backgroundColor: theme.bg },
   content: { flexGrow: 1 },
 });

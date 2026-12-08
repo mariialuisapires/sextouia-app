@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "sextouia",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon"
     },
@@ -30,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#2E86AB",
+          "backgroundColor": "#0C0C0E",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -52,6 +52,7 @@
       "eas": {
         "projectId": "0e52b081-8d43-470a-a12c-4badb0bf72f3"
       }
-    }
+    },
+    "backgroundColor": "#0C0C0E"
   }
 }

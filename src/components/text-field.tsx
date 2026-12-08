@@ -1,7 +1,7 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 
-import { colors, fonts, radiusSm } from '@/constants/theme';
+import { fonts, radiusInput, theme } from '@/constants/theme';
 
 type Props = TextInputProps & {
   label: string;
@@ -9,16 +9,20 @@ type Props = TextInputProps & {
   ref?: Ref<TextInputInstance>;
 };
 
-/** .form-label + .form-input do protótipo. */
-export function TextField({ label, error, style, onFocus, onBlur, ref, ...props }: Props) {
+/** Label acima (13, cinza) e campo de 54 de altura em sf2; com foco, borda clara. */
+export function TextField({ label, error, style, onFocus, onBlur, ref, multiline, ...props }: Props) {
   const [focused, setFocused] = useState(false);
 
   return (
-    <View>
+    <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
         ref={ref}
-        placeholderTextColor={colors.textMuted}
+        placeholderTextColor={theme.mut}
+        selectionColor={theme.ac}
+        cursorColor={theme.ac}
+        keyboardAppearance="dark"
+        multiline={multiline}
         {...props}
         onFocus={(e) => {
           setFocused(true);
@@ -28,7 +32,13 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...props 
           setFocused(false);
           onBlur?.(e);
         }}
-        style={[styles.input, focused && styles.inputFocused, !!error && styles.inputError, style]}
+        style={[
+          styles.input,
+          multiline && styles.multiline,
+          focused && styles.inputFocused,
+          !!error && styles.inputError,
+          style,
+        ]}
       />
       {error ? <Text style={styles.error}>{error}</Text> : null}
     </View>
@@ -36,19 +46,22 @@ export function TextField({ label, error, style, onFocus, onBlur, ref, ...props 
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textSecondary, marginBottom: 6 },
+  wrap: { gap: 8 },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
   input: {
+    minHeight: 54,
+    paddingHorizontal: 18,
     paddingVertical: 14,
-    paddingHorizontal: 16,
     fontSize: 15,
-    fontFamily: fonts.regular,
-    color: colors.text,
-    backgroundColor: colors.surface,
+    fontFamily: fonts.medium,
+    color: theme.ink,
+    backgroundColor: theme.sf2,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radiusSm,
+    borderColor: 'transparent',
+    borderRadius: radiusInput,
   },
-  inputFocused: { borderColor: colors.primary },
-  inputError: { borderColor: colors.red },
-  error: { fontSize: 12, fontFamily: fonts.medium, color: colors.red, marginTop: 6 },
+  multiline: { minHeight: 96, textAlignVertical: 'top' },
+  inputFocused: { borderColor: theme.ink },
+  inputError: { borderColor: theme.neg },
+  error: { fontSize: 12, fontFamily: fonts.semibold, color: theme.neg },
 });

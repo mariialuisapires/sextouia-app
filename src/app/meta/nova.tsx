@@ -1,4 +1,4 @@
-// Nova Meta. Com ?id=..., a mesma tela edita a meta.
+// Nova Meta (tela 10). Com ?id=..., a mesma tela edita a meta.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -7,10 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { DateField } from '@/components/date-field';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { MoneyField } from '@/components/money-field';
 import { TextField } from '@/components/text-field';
-import { colors, fonts, radiusSm } from '@/constants/theme';
+import { fonts, pill, theme } from '@/constants/theme';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { createGoal, getGoal, GOAL_EMOJIS, goalKeys, updateGoal, type Goal, type GoalInput } from '@/services/goals';
 import { fromIsoDate, todayIso } from '@/utils/date';
@@ -26,11 +29,11 @@ export default function NovaMeta() {
     <GoalForm goalId={existing.data.id} defaults={toFormValues(existing.data)} />
   ) : (
     <View style={styles.screen}>
-      <BackHeader title="Editar Meta" fallbackHref="/metas" />
+      <BackHeader title="Editar meta" fallbackHref="/metas" />
       {existing.isError ? (
         <Text style={styles.error}>{getErrorMessage(existing.error)}</Text>
       ) : (
-        <ActivityIndicator style={styles.loading} color={colors.primary} />
+        <ActivityIndicator style={styles.loading} color={theme.ink} />
       )}
     </View>
   );
@@ -56,6 +59,7 @@ function toFormValues(g?: Goal): FormValues {
 function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues }) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
   const editing = goalId !== undefined;
 
   const [title, setTitle] = useState(defaults.title);
@@ -71,6 +75,7 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
       void queryClient.invalidateQueries({ queryKey: goalKeys.all });
       if (router.canGoBack()) router.back();
       else router.replace('/metas');
+      show(editing ? 'Meta atualizada' : 'Meta criada');
     },
   });
 
@@ -96,8 +101,31 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
 
   return (
     <View style={styles.screen}>
-      <BackHeader title={editing ? 'Editar Meta' : 'Nova Meta'} fallbackHref="/metas" />
-      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      <BackHeader title={editing ? 'Editar meta' : 'Nova meta'} fallbackHref="/metas" />
+      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+        <Card gap={16} style={styles.emojiCard}>
+          <View style={styles.preview} accessible accessibilityLabel={`Emoji escolhido: ${emoji}`}>
+            <Text style={styles.previewEmoji}>{emoji}</Text>
+          </View>
+          <View style={styles.emojiGrid}>
+            {emojiOptions.map((e) => {
+              const selected = e === emoji;
+              return (
+                <View key={e} style={styles.emojiCell}>
+                  <Pressable
+                    onPress={() => setEmoji(e)}
+                    style={[styles.emojiOption, selected && styles.emojiSelected]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Emoji ${e}`}
+                    accessibilityState={{ selected }}>
+                    <Text style={styles.emoji}>{e}</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
+          </View>
+        </Card>
+
         <TextField
           label="Qual é a meta?"
           value={title}
@@ -105,15 +133,16 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
           placeholder="Ex: Viagem para Gramado"
           error={errors.title}
         />
-        <TextField
-          label="Valor alvo (R$)"
-          value={target}
-          onChangeText={setTarget}
-          placeholder="1.500,00"
-          keyboardType="decimal-pad"
-          style={styles.targetInput}
-          error={errors.target}
-        />
+        <Card>
+          <MoneyField
+            label="Valor alvo (R$)"
+            size={40}
+            value={target}
+            onChangeText={setTarget}
+            placeholder="1.500,00"
+            error={errors.target}
+          />
+        </Card>
         <DateField
           label="Até quando você quer juntar? (opcional)"
           hint="Com uma data, o SextouIA mostra quanto guardar por semana."
@@ -130,42 +159,39 @@ function GoalForm({ goalId, defaults }: { goalId?: string; defaults: FormValues 
           multiline
         />
 
-        <View>
-          <Text style={styles.label}>Escolha um emoji</Text>
-          <View style={styles.emojis}>
-            {emojiOptions.map((e) => {
-              const selected = e === emoji;
-              return (
-                <Pressable
-                  key={e}
-                  onPress={() => setEmoji(e)}
-                  style={[styles.emojiOption, selected && styles.emojiSelected]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}>
-                  <Text style={styles.emoji}>{e}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
         {save.isError ? <Text style={styles.error}>{getErrorMessage(save.error)}</Text> : null}
 
-        <Button title={editing ? 'Salvar Alterações' : 'Criar Meta 🎯'} onPress={handleSave} loading={save.isPending} />
+        <Button title={editing ? 'Salvar alterações' : 'Criar meta'} onPress={handleSave} loading={save.isPending} />
       </KeyboardScreen>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: theme.bg },
   loading: { marginTop: 40 },
-  content: { paddingHorizontal: 20, paddingTop: 12, gap: 16 },
-  targetInput: { fontSize: 20, fontFamily: fonts.bold },
-  label: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textSecondary, marginBottom: 6 },
-  emojis: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
-  emojiOption: { padding: 6, borderRadius: radiusSm },
-  emojiSelected: { backgroundColor: colors.primaryLight },
-  emoji: { fontSize: 28 },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', margin: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
+  emojiCard: { alignItems: 'center' },
+  preview: {
+    width: 84,
+    height: 84,
+    borderRadius: 26,
+    backgroundColor: theme.ac,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewEmoji: { fontSize: 44 },
+  emojiGrid: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'stretch' },
+  emojiCell: { width: '12.5%', aspectRatio: 1, padding: 2 },
+  emojiOption: {
+    flex: 1,
+    borderRadius: pill,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiSelected: { backgroundColor: theme.sf2, borderColor: theme.ink },
+  emoji: { fontSize: 22 },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 8 },
 });

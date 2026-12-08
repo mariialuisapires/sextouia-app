@@ -7,10 +7,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { MoneyField } from '@/components/money-field';
 import { TextField } from '@/components/text-field';
-import { colors, fonts } from '@/constants/theme';
+import { fonts, theme } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { updateMe, type User } from '@/services/auth';
 import { budgetKeys } from '@/services/budgets';
@@ -27,6 +30,7 @@ function RendaForm({ user }: { user: User }) {
   const { updateUser } = useSession();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
 
   const [name, setName] = useState(user.name);
   const [income, setIncome] = useState(toMoneyInput(user.weeklyIncome));
@@ -41,6 +45,7 @@ function RendaForm({ user }: { user: User }) {
       void queryClient.invalidateQueries({ queryKey: suggestionKeys.all });
       if (router.canGoBack()) router.back();
       else router.replace('/perfil');
+      show('Renda semanal atualizada');
     },
   });
 
@@ -57,19 +62,22 @@ function RendaForm({ user }: { user: User }) {
   return (
     <View style={styles.screen}>
       <BackHeader title="Renda semanal" fallbackHref="/perfil" />
-      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
+      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
         <TextField label="Nome" value={name} onChangeText={setName} autoComplete="name" error={errors.name} />
-        <TextField
-          label="Renda semanal (R$)"
-          value={income}
-          onChangeText={setIncome}
-          keyboardType="decimal-pad"
-          style={styles.incomeInput}
-          error={errors.income}
-        />
-        <Text style={styles.hint}>
-          A renda semanal é o orçamento de cada semana. A mudança vale a partir desta semana; as semanas encerradas não mudam.
-        </Text>
+        <Card gap={12}>
+          <MoneyField
+            label="Renda semanal (R$)"
+            size={48}
+            value={income}
+            onChangeText={setIncome}
+            placeholder="500,00"
+            error={errors.income}
+          />
+          <Text style={styles.hint}>
+            A renda semanal é o orçamento de cada semana. A mudança vale a partir desta semana; as semanas encerradas não
+            mudam.
+          </Text>
+        </Card>
         {save.isError ? <Text style={styles.error}>{getErrorMessage(save.error)}</Text> : null}
         <Button title="Salvar" onPress={handleSave} loading={save.isPending} />
       </KeyboardScreen>
@@ -78,9 +86,8 @@ function RendaForm({ user }: { user: User }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 12, gap: 16 },
-  incomeInput: { fontSize: 20, fontFamily: fonts.bold },
-  hint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted, lineHeight: 17, marginTop: -6 },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
+  hint: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
 });

@@ -1,7 +1,7 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, fonts, radiusSm } from '@/constants/theme';
+import { fonts, radiusInput, theme } from '@/constants/theme';
 import { formatFullDate, fromIsoDate, toIsoDate } from '@/utils/date';
 
 type Props = {
@@ -11,14 +11,14 @@ type Props = {
   onChange: (iso: string | null) => void;
   minimumDate?: Date;
   maximumDate?: Date;
-  /** Permite ficar sem data (mostra "Definir data" e "Remover"). */
+  /** Permite ficar sem data (mostra "Definir data" tracejado e "Remover"). */
   optional?: boolean;
   /** Texto de ajuda abaixo do campo. */
   hint?: string;
   error?: string;
 };
 
-/** Campo de data no estilo .form-input, com o seletor nativo do iOS/Android. */
+/** Campo de data no estilo do TextField, com o seletor nativo do iOS/Android (tema escuro). */
 export function DateField({ label, value, onChange, minimumDate, maximumDate, optional = false, hint, error }: Props) {
   const initial = value ? fromIsoDate(value) : (minimumDate ?? new Date());
 
@@ -33,15 +33,15 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
   }
 
   return (
-    <View>
+    <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
         {value === null ? (
           <Pressable
-            style={[styles.input, styles.flex, !!error && styles.inputError]}
+            style={({ pressed }) => [styles.input, styles.flex, styles.empty, !!error && styles.inputError, pressed && styles.pressed]}
             onPress={() => (Platform.OS === 'android' ? openAndroid() : onChange(toIsoDate(initial)))}
             accessibilityRole="button">
-            <Text style={styles.placeholder}>Definir data</Text>
+            <Text style={styles.emptyText}>Definir data</Text>
           </Pressable>
         ) : Platform.OS === 'ios' ? (
           <View style={[styles.input, styles.flex, styles.iosBox, !!error && styles.inputError]}>
@@ -50,14 +50,18 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
               mode="date"
               display="compact"
               locale="pt-BR"
+              themeVariant="dark"
               minimumDate={minimumDate}
               maximumDate={maximumDate}
-              accentColor={colors.primary}
+              accentColor={theme.ac}
               onValueChange={(_event, date) => onChange(toIsoDate(date))}
             />
           </View>
         ) : (
-          <Pressable style={[styles.input, styles.flex, !!error && styles.inputError]} onPress={openAndroid} accessibilityRole="button">
+          <Pressable
+            style={({ pressed }) => [styles.input, styles.flex, !!error && styles.inputError, pressed && styles.pressed]}
+            onPress={openAndroid}
+            accessibilityRole="button">
             <Text style={styles.value}>{formatFullDate(value)}</Text>
           </Pressable>
         )}
@@ -74,23 +78,26 @@ export function DateField({ label, value, onChange, minimumDate, maximumDate, op
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textSecondary, marginBottom: 6 },
+  wrap: { gap: 8 },
+  label: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   flex: { flex: 1 },
   input: {
-    minHeight: 50,
+    minHeight: 54,
     justifyContent: 'center',
-    paddingHorizontal: 16,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 18,
+    backgroundColor: theme.sf2,
     borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radiusSm,
+    borderColor: 'transparent',
+    borderRadius: radiusInput,
   },
+  empty: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: theme.mut, alignItems: 'center' },
+  emptyText: { fontSize: 15, fontFamily: fonts.semibold, color: theme.ink },
+  pressed: { opacity: 0.7 },
   iosBox: { alignItems: 'flex-start', paddingHorizontal: 8 },
-  inputError: { borderColor: colors.red },
-  value: { fontSize: 15, fontFamily: fonts.regular, color: colors.text },
-  placeholder: { fontSize: 15, fontFamily: fonts.regular, color: colors.textMuted },
-  clear: { fontSize: 13, fontFamily: fonts.semibold, color: colors.red },
-  hint: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted, marginTop: 6 },
-  error: { fontSize: 12, fontFamily: fonts.medium, color: colors.red, marginTop: 6 },
+  inputError: { borderColor: theme.neg },
+  value: { fontSize: 15, fontFamily: fonts.medium, color: theme.ink },
+  clear: { fontSize: 13, fontFamily: fonts.bold, color: theme.neg },
+  hint: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut },
+  error: { fontSize: 12, fontFamily: fonts.semibold, color: theme.neg },
 });

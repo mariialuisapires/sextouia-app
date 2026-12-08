@@ -1,24 +1,29 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts } from '@/constants/theme';
+import { display, fonts, theme } from '@/constants/theme';
 
-type Props = { title: string; subtitle?: string };
+type Props = { title: string; subtitle?: string; right?: ReactNode };
 
-/** .header do protótipo (título grande + subtítulo), já descontando o notch. */
-export function ScreenHeader({ title, subtitle }: Props) {
+/** Título das telas de aba (Space Grotesk 38) + subtítulo opcional, já descontando o notch. */
+export function ScreenHeader({ title, subtitle, right }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+    <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+      <View style={styles.texts}>
+        <Text style={styles.title}>{title}</Text>
+        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      </View>
+      {right}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingBottom: 16 },
-  title: { fontSize: 24, fontFamily: fonts.extrabold, color: colors.text, lineHeight: 29 },
-  subtitle: { fontSize: 13, fontFamily: fonts.regular, color: colors.text, opacity: 0.7, marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingHorizontal: 20, paddingBottom: 16 },
+  texts: { flex: 1, gap: 6 },
+  title: display(38, 42),
+  subtitle: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
 });

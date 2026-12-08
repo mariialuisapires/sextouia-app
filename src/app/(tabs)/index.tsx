@@ -1,32 +1,36 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { GoalItem } from '@/components/goal-item';
+import { Card } from '@/components/card';
+import { GoalTile } from '@/components/goal-card';
+import { Overline } from '@/components/overline';
+import { ProgressBar } from '@/components/progress-bar';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
-import { colors, fonts, radius } from '@/constants/theme';
+import { WeekDays } from '@/components/week-strip';
+import { display, fonts, pill, radius, theme } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
-import { useLightStatusBar } from '@/hooks/use-light-status-bar';
+import { achievementKeys, getAchievements } from '@/services/achievements';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys, getCurrentBudget, type Budget } from '@/services/budgets';
 import { getGoals, goalKeys } from '@/services/goals';
 import { getCurrentSuggestion, suggestionKeys } from '@/services/suggestions';
-import { achievementKeys, getAchievements } from '@/services/achievements';
 import { getTransactions, transactionKeys } from '@/services/transactions';
-import { formatWeekRange } from '@/utils/date';
+import { formatWeekRange, todayIso } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
 
 const RECENT_FILTER = { limit: 3 };
 const percent = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const amount = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export default function Dashboard() {
   const { session } = useSession();
   const insets = useSafeAreaInsets();
-  useLightStatusBar();
+  const tabBarSpace = useTabBarSpace();
 
   const budget = useQuery({ queryKey: budgetKeys.current, queryFn: getCurrentBudget });
   const recent = useQuery({
@@ -50,13 +54,14 @@ export default function Dashboard() {
   const newAchievements = (achievements.data ? achievements.data.newlyUnlocked : []).filter((t) => !dismissed.includes(t));
   const activeGoals = goals.data?.filter((g) => g.status === 'active').slice(0, 2) ?? [];
 
-  const firstName = session?.user.name.split(' ')[0] ?? '';
+  const fullName = session?.user.name ?? '';
+  const firstName = fullName.split(' ')[0];
   const refreshing = budget.isRefetching || recent.isRefetching || goals.isRefetching;
 
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: tabBarSpace }]}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -67,25 +72,37 @@ export default function Dashboard() {
             void suggestion.refetch();
             void achievements.refetch();
           }}
-          tintColor={colors.surface}
+          tintColor={theme.ink}
         />
       }>
-      {/* .header.hero */}
-      <View style={[styles.hero, { paddingTop: insets.top + 8 }]}>
-        <Text style={styles.greeting}>Olá, {firstName} 👋</Text>
-        <Text style={styles.week}>
-          {budget.data ? `Semana ${formatWeekRange(budget.data.weekStart, budget.data.weekEnd)}` : 'Sua semana'}
-        </Text>
+      <View style={styles.header}>
+        <View style={styles.headerTexts}>
+          <Text style={styles.greeting}>Olá, {firstName}</Text>
+          <Text style={styles.week} numberOfLines={1} adjustsFontSizeToFit accessibilityRole="header">
+            {budget.data ? `Semana ${formatWeekRange(budget.data.weekStart, budget.data.weekEnd)}` : 'Sua semana'}
+          </Text>
+        </View>
+        <Pressable
+          onPress={() => router.navigate('/perfil')}
+          style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Abrir perfil">
+          <Text style={styles.avatarText}>{initials(fullName)}</Text>
+        </Pressable>
       </View>
 
+      {budget.data ? <WeekDays weekStart={budget.data.weekStart} today={todayIso()} /> : null}
+
       {newAchievements.length > 0 ? (
-        <Pressable
+        <Card
+          variant="warn"
+          padding={14}
+          style={styles.achievement}
+          accessibilityLabel="Ver conquistas"
           onPress={() => {
             setDismissed((d) => [...d, ...newAchievements]);
             router.push('/conquistas');
-          }}
-          style={styles.achievementBanner}
-          accessibilityRole="button">
+          }}>
           <Text style={styles.achievementEmoji}>🏆</Text>
           <View style={styles.achievementInfo}>
             <Text style={styles.achievementTitle}>
@@ -96,232 +113,222 @@ export default function Dashboard() {
             </Text>
           </View>
           <Text style={styles.achievementArrow}>›</Text>
-        </Pressable>
+        </Card>
       ) : null}
 
       {budget.isPending ? (
-        <ActivityIndicator style={styles.loading} color={colors.primary} />
+        <ActivityIndicator style={styles.loading} color={theme.ink} />
       ) : budget.isError ? (
-        <View style={[styles.card, styles.errorCard]}>
+        <Card gap={12}>
           <Text style={styles.errorText}>{getErrorMessage(budget.error)}</Text>
-          <Button title="Tentar de novo" variant="secondary" onPress={() => void budget.refetch()} />
-        </View>
+          <Button title="Tentar de novo" variant="secondary" compact onPress={() => void budget.refetch()} />
+        </Card>
       ) : (
-        <BudgetCard budget={budget.data} />
+        <BalanceHero budget={budget.data} />
       )}
 
-      {/* .actions */}
       <View style={styles.actions}>
-        <QuickAction emoji="💳" label="Adicionar" background={colors.greenBg} onPress={() => router.push('/transacao/nova')} />
-        <QuickAction emoji="📄" label="Importar" background={colors.primaryLight} onPress={() => router.push('/importar')} />
-        <QuickAction emoji="🤖" label="Dica IA" background={colors.purpleBg} onPress={() => router.push('/sugestao')} />
-        <QuickAction emoji="🎯" label="Metas" background={colors.orangeBg} onPress={() => router.navigate('/metas')} />
+        <QuickAction glyph="+" label="Adicionar" tone="accent" onPress={() => router.push('/transacao/nova')} />
+        <QuickAction glyph="↓" label="Importar" onPress={() => router.push('/importar')} />
+        <QuickAction glyph="✦" label="Dica IA" tone="ai" onPress={() => router.push('/sugestao')} />
+        <QuickAction glyph="◎" label="Metas" onPress={() => router.navigate('/metas')} />
       </View>
 
-      {/* .suggestion do protótipo: abre a análise completa */}
-      <Pressable
-        onPress={() => router.push('/sugestao')}
-        style={({ pressed }) => [pressed && styles.pressed]}
-        accessibilityRole="button">
-        <LinearGradient
-          colors={[colors.purpleBg, colors.primaryLight]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.suggestion}>
-          <View style={styles.suggestionTag}>
-            <Text style={styles.suggestionTagText}>✨ Sugestão da IA</Text>
-          </View>
-          {suggestion.data ? (
-            <>
-              <Text style={styles.suggestionTitle}>{suggestion.data.headline.title}</Text>
-              <Text style={styles.suggestionText}>{suggestion.data.headline.text} Toque para ver as dicas.</Text>
-            </>
-          ) : (
-            <>
-              <Text style={styles.suggestionTitle}>Peça a análise da sua semana</Text>
-              <Text style={styles.suggestionText}>A IA olha seus gastos e sugere onde dá para economizar até domingo.</Text>
-            </>
-          )}
-        </LinearGradient>
-      </Pressable>
-
-      <View style={styles.sectionTitle}>
-        <Text style={styles.sectionHeading}>Transações recentes</Text>
-        <Text style={styles.sectionLink} onPress={() => router.navigate('/transacoes')}>
-          Ver todas →
-        </Text>
-      </View>
-      <View style={styles.card}>
-        {recent.isPending ? (
-          <ActivityIndicator color={colors.primary} style={styles.cardLoading} />
-        ) : recent.isError ? (
-          <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
-        ) : recent.data.length === 0 ? (
-          <Text style={styles.empty}>Suas transações vão aparecer aqui.</Text>
+      <Card variant="ai" gap={6} onPress={() => router.push('/sugestao')} accessibilityLabel="Abrir sugestão da IA">
+        <Overline color={theme.ai}>✦ Sugestão da IA</Overline>
+        {suggestion.data ? (
+          <>
+            <Text style={styles.aiTitle}>{suggestion.data.headline.title}</Text>
+            <Text style={styles.aiText}>{suggestion.data.headline.text} Toque para ver as dicas.</Text>
+          </>
         ) : (
-          recent.data.map((t, i) => (
-            <TransactionItem
-              key={t.id}
-              transaction={t}
-              isLast={i === recent.data.length - 1}
-              onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
-            />
-          ))
+          <>
+            <Text style={styles.aiTitle}>Peça a análise da sua semana</Text>
+            <Text style={styles.aiText}>A IA olha seus gastos e sugere onde dá para economizar até domingo.</Text>
+          </>
         )}
-      </View>
+      </Card>
 
-      <View style={[styles.sectionTitle, styles.sectionSpacing]}>
-        <Text style={styles.sectionHeading}>Metas ativas</Text>
-        <Text style={styles.sectionLink} onPress={() => router.navigate('/metas')}>
-          Ver todas →
-        </Text>
-      </View>
-      <View style={styles.card}>
+      <Section title="Transações recentes" onSeeAll={() => router.navigate('/transacoes')}>
+        <View style={styles.listCard}>
+          {recent.isPending ? (
+            <ActivityIndicator color={theme.ink} style={styles.cardLoading} />
+          ) : recent.isError ? (
+            <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
+          ) : recent.data.length === 0 ? (
+            <Text style={styles.empty}>Suas transações vão aparecer aqui.</Text>
+          ) : (
+            recent.data.map((t) => (
+              <TransactionItem
+                key={t.id}
+                transaction={t}
+                onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
+              />
+            ))
+          )}
+        </View>
+      </Section>
+
+      <Section title="Metas ativas" onSeeAll={() => router.navigate('/metas')}>
         {goals.isPending ? (
-          <ActivityIndicator color={colors.primary} style={styles.cardLoading} />
+          <ActivityIndicator color={theme.ink} style={styles.cardLoading} />
         ) : goals.isError ? (
           <Text style={styles.errorText}>{getErrorMessage(goals.error)}</Text>
         ) : activeGoals.length === 0 ? (
-          <Text style={styles.empty} onPress={() => router.push('/meta/nova')}>
-            Nenhuma meta ativa. <Text style={styles.sectionLink}>Criar meta →</Text>
-          </Text>
+          <Card onPress={() => router.push('/meta/nova')} accessibilityLabel="Criar meta">
+            <Text style={styles.emptyGoals}>
+              Nenhuma meta ativa. <Text style={styles.link}>Criar meta →</Text>
+            </Text>
+          </Card>
         ) : (
-          activeGoals.map((g, i) => (
-            <GoalItem
-              key={g.id}
-              goal={g}
-              index={i}
-              isLast={i === activeGoals.length - 1}
-              onPress={() => router.push({ pathname: '/meta/[id]', params: { id: g.id } })}
-            />
-          ))
+          <View style={styles.goalGrid}>
+            {activeGoals.map((g) => (
+              <GoalTile key={g.id} goal={g} onPress={() => router.push({ pathname: '/meta/[id]', params: { id: g.id } })} />
+            ))}
+            {/* Uma meta só: ocupa meia largura, como na grade do redesign. */}
+            {activeGoals.length === 1 ? <View style={styles.flex} /> : null}
+          </View>
         )}
-      </View>
+      </Section>
     </ScrollView>
   );
 }
 
-/** .budget-card do protótipo. */
-function BudgetCard({ budget }: { budget: Budget }) {
+/** "Maria Luisa Pires" → "MP" */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const first = parts[0][0];
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase();
+}
+
+/** Hero verde-limão: saldo grande com "R$", inteiro e centavos em tamanhos diferentes. */
+function BalanceHero({ budget }: { budget: Budget }) {
   const over = budget.available < 0;
-  const fill = Math.min(Math.max(budget.percentSpent, 0), 100);
+  const [integer, cents] = amount.format(Math.abs(budget.available)).split(',');
 
   return (
-    <LinearGradient
-      colors={[colors.primary, colors.primaryDark]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={styles.budgetCard}>
-      <Text style={styles.budgetLabel}>{over ? 'Acima do orçamento' : 'Saldo disponível'}</Text>
-      <Text style={styles.budgetAmount}>{formatMoney(budget.available)}</Text>
-      <Text style={styles.budgetSub}>de {formatMoney(budget.totalBudget)} planejados</Text>
-      <View style={styles.budgetBar}>
-        <View style={[styles.budgetBarFill, { width: `${fill}%` }, over && styles.budgetBarOver]} />
+    <Card variant="hero" gap={6}>
+      <View style={styles.heroTop}>
+        <Text style={styles.heroLabel}>{over ? 'Acima do orçamento' : 'Saldo disponível'}</Text>
+        <Text style={styles.heroLabel}>{percent.format(budget.percentSpent)}% usado</Text>
       </View>
-      <View style={styles.budgetRow}>
-        <Text style={styles.budgetRowText}>Gasto: {formatMoney(budget.totalSpent)}</Text>
-        <Text style={styles.budgetRowText}>{percent.format(budget.percentSpent)}%</Text>
+      <Text style={styles.heroValue} accessibilityLabel={formatMoney(budget.available)}>
+        <Text style={styles.heroCurrency}>{over ? '−R$ ' : 'R$ '}</Text>
+        {integer}
+        <Text style={styles.heroCents}>,{cents}</Text>
+      </Text>
+      <Text style={styles.heroSub}>de {formatMoney(budget.totalBudget)} planejados</Text>
+      <ProgressBar
+        value={budget.percentSpent / 100}
+        height={10}
+        color={theme.heroBar}
+        track={theme.heroTrack}
+        style={styles.heroBar}
+      />
+      <View style={styles.heroTop}>
+        <Text style={styles.heroFoot}>Gasto: {formatMoney(budget.totalSpent)}</Text>
+        <Text style={styles.heroFoot}>Até domingo</Text>
       </View>
-    </LinearGradient>
+    </Card>
   );
 }
 
-function QuickAction({ emoji, label, background, onPress }: { emoji: string; label: string; background: string; onPress: () => void }) {
+type Tone = 'accent' | 'ai' | 'plain';
+
+function QuickAction({ glyph, label, tone = 'plain', onPress }: { glyph: string; label: string; tone?: Tone; onPress: () => void }) {
+  const tile = tone === 'accent' ? styles.tileAccent : tone === 'ai' ? styles.tileAi : styles.tilePlain;
+  const color = tone === 'accent' ? theme.acInk : tone === 'ai' ? theme.ai : theme.ink;
+
   return (
-    <Pressable style={({ pressed }) => [styles.action, pressed && styles.pressed]} onPress={onPress} accessibilityRole="button">
-      <View style={[styles.actionIcon, { backgroundColor: background }]}>
-        <Text style={styles.actionEmoji}>{emoji}</Text>
+    <Pressable
+      style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}>
+      <View style={[styles.tile, tile]}>
+        <Text style={[styles.glyph, { color }]}>{glyph}</Text>
       </View>
       <Text style={styles.actionLabel}>{label}</Text>
     </Pressable>
   );
 }
 
+function Section({ title, onSeeAll, children }: { title: string; onSeeAll: () => void; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          {title}
+        </Text>
+        <Pressable onPress={onSeeAll} hitSlop={12} accessibilityRole="link">
+          <Text style={styles.link}>Ver todas →</Text>
+        </Pressable>
+      </View>
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingBottom: 24 },
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, gap: 18 },
   loading: { marginVertical: 40 },
-  pressed: { opacity: 0.6 },
+  pressed: { opacity: 0.7 },
+  flex: { flex: 1 },
 
-  hero: {
-    backgroundColor: colors.primary,
-    paddingHorizontal: 20,
-    paddingBottom: 24,
-    borderBottomLeftRadius: 28,
-    borderBottomRightRadius: 28,
-  },
-  greeting: { fontSize: 13, fontFamily: fonts.regular, color: colors.surface, opacity: 0.7 },
-  week: { fontSize: 24, fontFamily: fonts.extrabold, color: colors.surface, lineHeight: 29, marginTop: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerTexts: { flex: 1, minWidth: 0, gap: 2 },
+  greeting: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
+  week: display(30, 34),
+  avatar: { width: 44, height: 44, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: 13, fontFamily: fonts.extrabold, color: theme.ink },
 
-  budgetCard: { borderRadius: 20, padding: 20, marginTop: 12, marginHorizontal: 20, marginBottom: 16 },
-  budgetLabel: { fontSize: 12, fontFamily: fonts.medium, color: colors.surface, opacity: 0.7 },
-  budgetAmount: { fontSize: 32, fontFamily: fonts.extrabold, color: colors.surface, marginTop: 2, marginBottom: 4 },
-  budgetSub: { fontSize: 13, fontFamily: fonts.regular, color: colors.surface, opacity: 0.8 },
-  budgetBar: { height: 8, backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: 4, marginTop: 12, overflow: 'hidden' },
-  budgetBarFill: { height: '100%', backgroundColor: colors.surface, borderRadius: 4 },
-  budgetBarOver: { backgroundColor: colors.yellow },
-  budgetRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  budgetRowText: { fontSize: 12, fontFamily: fonts.regular, color: colors.surface, opacity: 0.8 },
-
-  actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginBottom: 16 },
-  action: { flex: 1, alignItems: 'center', gap: 6 },
-  actionIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  actionEmoji: { fontSize: 22 },
-  actionLabel: { fontSize: 10, fontFamily: fonts.medium, color: colors.textSecondary, textAlign: 'center' },
-
-  achievementBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 12,
-    marginHorizontal: 20,
-    padding: 14,
-    borderRadius: radius,
-    backgroundColor: colors.orangeBg,
-    borderWidth: 1,
-    borderColor: colors.orange,
-  },
-  achievementEmoji: { fontSize: 28 },
+  achievement: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  achievementEmoji: { fontSize: 26 },
   achievementInfo: { flex: 1, minWidth: 0 },
-  achievementTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
-  achievementText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary },
-  achievementArrow: { fontSize: 20, color: colors.orange },
-  suggestion: { borderRadius: radius, padding: 16, marginHorizontal: 20, marginBottom: 16 },
-  suggestionTag: {
-    alignSelf: 'flex-start',
-    backgroundColor: 'rgba(139,92,246,0.15)',
-    paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderRadius: 20,
-    marginBottom: 8,
-  },
-  suggestionTagText: { fontSize: 10, fontFamily: fonts.bold, color: colors.purple },
-  suggestionTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text, marginBottom: 4 },
-  suggestionText: { fontSize: 12, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 18 },
+  achievementTitle: { fontSize: 14, fontFamily: fonts.bold, color: theme.warn },
+  achievementText: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut },
+  achievementArrow: { fontSize: 22, color: theme.warn },
 
-  sectionTitle: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    marginBottom: 10,
-  },
-  sectionSpacing: { marginTop: 4 },
-  cardLoading: { paddingVertical: 16 },
-  sectionHeading: { fontSize: 15, fontFamily: fonts.bold, color: colors.text },
-  sectionLink: { fontSize: 12, fontFamily: fonts.semibold, color: colors.primary },
+  heroTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  heroLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.heroMut },
+  heroValue: { ...display(60, 66), color: theme.heroInk },
+  heroCurrency: { ...display(22), color: theme.heroInk },
+  heroCents: { ...display(26), color: theme.heroInk },
+  heroSub: { fontSize: 13, fontFamily: fonts.medium, color: theme.heroMut },
+  heroBar: { marginTop: 10, marginBottom: 4 },
+  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: theme.heroMut },
 
-  card: {
-    backgroundColor: colors.surface,
+  actions: { flexDirection: 'row', gap: 10 },
+  action: { flex: 1, alignItems: 'center', gap: 8 },
+  tile: { width: 60, height: 60, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  tileAccent: { backgroundColor: theme.ac },
+  tileAi: { backgroundColor: theme.aiBg },
+  tilePlain: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln },
+  glyph: { fontSize: 24, fontFamily: fonts.display },
+  actionLabel: { fontSize: 12, fontFamily: fonts.semibold, color: theme.ink },
+
+  aiTitle: { fontSize: 17, lineHeight: 23, fontFamily: fonts.bold, color: theme.ink },
+  aiText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
+
+  section: { gap: 12 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  sectionTitle: display(22),
+  link: { fontSize: 13, fontFamily: fonts.bold, color: theme.acTx },
+
+  listCard: {
+    backgroundColor: theme.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    marginHorizontal: 20,
-    marginBottom: 12,
+    borderColor: theme.ln,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
-  errorCard: { gap: 12, paddingVertical: 16 },
-  empty: { fontSize: 13, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center', paddingVertical: 16 },
-  errorText: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', paddingVertical: 8 },
+  cardLoading: { paddingVertical: 16 },
+  goalGrid: { flexDirection: 'row', gap: 12 },
+  empty: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center', paddingVertical: 16 },
+  emptyGoals: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', paddingVertical: 8 },
 });

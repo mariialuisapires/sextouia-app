@@ -1,12 +1,15 @@
-import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { MoneyField } from '@/components/money-field';
+import { Overline } from '@/components/overline';
 import { TextField } from '@/components/text-field';
-import { colors, fonts } from '@/constants/theme';
+import { display, fonts, theme } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { getErrorMessage } from '@/services/api';
 import { parseMoney } from '@/utils/money';
@@ -54,23 +57,17 @@ export default function Cadastro() {
     }
   }
 
-  function goBack() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/login');
-  }
-
   return (
-    <KeyboardScreen contentStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 16 }}>
-      <View style={styles.backRow}>
-        <Pressable onPress={goBack} style={styles.backButton} accessibilityRole="button" accessibilityLabel="Voltar">
-          <Text style={styles.backArrow}>←</Text>
-        </Pressable>
-        <Text style={styles.backTitle}>Criar Conta</Text>
-      </View>
+    <View style={styles.screen}>
+      <BackHeader fallbackHref="/login" />
+      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
+        <View style={styles.heading}>
+          <Overline color={theme.acTx}>Passo 1 de 1</Overline>
+          <Text style={styles.title} accessibilityRole="header">
+            Criar Conta
+          </Text>
+        </View>
 
-      <Text style={styles.flowLabel}>Passo 1 de 1</Text>
-
-      <View style={styles.form}>
         <TextField
           label="Nome completo"
           value={name}
@@ -87,7 +84,7 @@ export default function Cadastro() {
           label="E-mail"
           value={email}
           onChangeText={setEmail}
-          placeholder="maria@email.com"
+          placeholder="voce@email.com"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -109,48 +106,34 @@ export default function Cadastro() {
           onSubmitEditing={() => incomeRef.current?.focus()}
           error={fieldErrors.password}
         />
-        <TextField
-          ref={incomeRef}
-          label="Renda semanal (R$)"
-          value={income}
-          onChangeText={setIncome}
-          placeholder="500,00"
-          keyboardType="decimal-pad"
-          error={fieldErrors.weeklyIncome}
-        />
+
+        <Card gap={10}>
+          <MoneyField
+            ref={incomeRef}
+            label="Renda semanal (R$)"
+            size={40}
+            value={income}
+            onChangeText={setIncome}
+            placeholder="500,00"
+            error={fieldErrors.weeklyIncome}
+          />
+          <Text style={styles.note}>A renda semanal vira o orçamento de cada semana, de segunda a domingo.</Text>
+        </Card>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button title="Criar minha conta" onPress={handleSubmit} loading={loading} />
-      </View>
-    </KeyboardScreen>
+        <Button title="Criar minha conta" onPress={handleSubmit} loading={loading} style={styles.submit} />
+      </KeyboardScreen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 20 },
-  backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  backArrow: { fontSize: 18, color: colors.text },
-  backTitle: { fontSize: 17, fontFamily: fonts.bold, color: colors.text },
-  flowLabel: {
-    textAlign: 'center',
-    fontSize: 11,
-    fontFamily: fonts.semibold,
-    color: colors.textMuted,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginTop: 16,
-    marginBottom: 6,
-  },
-  form: { paddingHorizontal: 20, paddingVertical: 8, gap: 16 },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
+  heading: { gap: 8 },
+  title: display(40, 44),
+  note: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  submit: { marginTop: 4 },
 });

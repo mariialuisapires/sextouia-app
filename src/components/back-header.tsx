@@ -3,16 +3,17 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fonts } from '@/constants/theme';
+import { display, pill, theme } from '@/constants/theme';
 
 type Props = {
-  title: string;
+  /** Sem título: só o botão (ex.: Cadastro, que tem um título grande logo abaixo). */
+  title?: string;
   /** Para onde ir se não houver tela anterior (ex.: app aberto direto nesta tela). */
   fallbackHref?: Href;
   right?: ReactNode;
 };
 
-/** .back-row do protótipo: botão ← redondo + título. */
+/** Cabeçalho de subtela: botão redondo ← (44) + título em Space Grotesk 26 (opcional). */
 export function BackHeader({ title, fallbackHref = '/', right }: Props) {
   const insets = useSafeAreaInsets();
 
@@ -23,29 +24,40 @@ export function BackHeader({ title, fallbackHref = '/', right }: Props) {
 
   return (
     <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={goBack} style={styles.button} accessibilityRole="button" accessibilityLabel="Voltar" hitSlop={8}>
+      <Pressable
+        onPress={goBack}
+        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+        hitSlop={6}>
         <Text style={styles.arrow}>←</Text>
       </Pressable>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
+      {title ? (
+        <Text style={styles.title} numberOfLines={1} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : (
+        <View style={styles.flex} />
+      )}
       {right}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingBottom: 12 },
   button: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
+    width: 44,
+    height: 44,
+    borderRadius: pill,
+    backgroundColor: theme.sf,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: theme.ln,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrow: { fontSize: 18, color: colors.text },
-  title: { flex: 1, fontSize: 17, fontFamily: fonts.bold, color: colors.text },
+  pressed: { opacity: 0.7 },
+  arrow: { fontSize: 18, color: theme.ink },
+  title: { flex: 1, ...display(26) },
+  flex: { flex: 1 },
 });

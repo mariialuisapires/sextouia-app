@@ -1,13 +1,15 @@
-// Sugestão da IA (protótipo, tela 8): análise da semana, dicas e feedback útil / não útil.
+// Sugestão da IA (tela 08): análise da semana, dicas e feedback útil / não útil.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { LinearGradient } from 'expo-linear-gradient';
 import { useEffect } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
-import { colors, fonts, radius, radiusSm } from '@/constants/theme';
+import { Card } from '@/components/card';
+import { Overline } from '@/components/overline';
+import { display, fonts, pill, radius, radiusHero, theme } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import {
   generateSuggestion,
@@ -55,27 +57,25 @@ export default function Sugestao() {
   return (
     <View style={styles.screen}>
       <BackHeader title="Sugestão da IA" fallbackHref="/" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        {working && !batch ? (
-          <View style={styles.center}>
-            <Text style={styles.robot}>🤖</Text>
-            <ActivityIndicator color={colors.purple} />
-            <Text style={styles.muted}>Analisando sua semana…</Text>
-          </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+        {working ? (
+          <Skeleton />
         ) : current.isError || (generate.isError && !batch) ? (
-          <View style={styles.center}>
+          <Card gap={14}>
             <Text style={styles.error}>{getErrorMessage(current.error ?? generate.error)}</Text>
-            <Button title="Tentar de novo" variant="secondary" onPress={() => generate.mutate()} />
-          </View>
+            <Button title="Tentar de novo" variant="secondary" compact onPress={() => generate.mutate()} />
+          </Card>
         ) : batch ? (
           <Analysis
             batch={batch}
-            regenerating={generate.isPending}
             sendingFeedback={feedback.isPending}
             feedbackError={feedback.isError ? getErrorMessage(feedback.error) : null}
             onFeedback={(useful) => feedback.mutate({ id: batch.headline.id, useful })}
-            onRegenerate={() => generate.mutate()}
           />
+        ) : null}
+
+        {batch && !working ? (
+          <Button title="↻ Gerar nova análise" variant="ai" onPress={() => generate.mutate()} />
         ) : null}
       </ScrollView>
     </View>
@@ -84,121 +84,146 @@ export default function Sugestao() {
 
 type AnalysisProps = {
   batch: SuggestionBatch;
-  regenerating: boolean;
   sendingFeedback: boolean;
   feedbackError: string | null;
   onFeedback: (useful: boolean) => void;
-  onRegenerate: () => void;
 };
 
-function Analysis({ batch, regenerating, sendingFeedback, feedbackError, onFeedback, onRegenerate }: AnalysisProps) {
+function Analysis({ batch, sendingFeedback, feedbackError, onFeedback }: AnalysisProps) {
   const isAlert = batch.headline.type === 'alert';
 
   return (
     <>
-      <View style={styles.header}>
-        <Text style={styles.robot}>🤖</Text>
-        <Text style={styles.title}>Análise da sua semana</Text>
-        <Text style={styles.muted}>
+      <View style={styles.hero}>
+        <View style={styles.heroTop}>
+          <Text style={styles.heroOverline}>✦ Análise da sua semana</Text>
+          <View style={styles.confidence}>
+            <Text style={styles.confidenceText}>Confiança: {Math.round(batch.confidence * 100)}%</Text>
+          </View>
+        </View>
+        <Text style={styles.heroPeriod}>
           Baseada nos seus gastos de {formatShortDate(batch.weekStart)} a {formatShortDate(batch.weekEnd)}
         </Text>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>Confiança: {Math.round(batch.confidence * 100)}%</Text>
-        </View>
-      </View>
-
-      <View style={[styles.headlineCard, isAlert && styles.headlineAlert]}>
-        <Text style={styles.headlineTitle}>
-          {isAlert ? '⚠️ ' : '✨ '}
+        <Text style={styles.heroTitle}>
+          {isAlert ? '⚠ ' : ''}
           {batch.headline.title}
         </Text>
-        <Text style={styles.headlineText}>{batch.headline.text}</Text>
+        <Text style={styles.heroText}>{batch.headline.text}</Text>
       </View>
 
-      {/* .card.card-accent com o degradê do protótipo */}
-      <LinearGradient colors={[colors.purpleBg, colors.primaryLight]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.insight}>
-        <Text style={styles.insightTitle}>💡 Insight principal</Text>
-        <Text style={styles.insightText}>{batch.insight.text}</Text>
-      </LinearGradient>
+      <Card gap={8}>
+        <Overline color={theme.acTx}>Insight principal</Overline>
+        <Text style={styles.insightText}>
+          <Text style={styles.strong}>{batch.insight.title}. </Text>
+          {batch.insight.text}
+        </Text>
+      </Card>
 
-      <Text style={styles.sectionTitle}>Dicas para esta semana</Text>
-      {batch.tips.map((tip, i) => (
-        <View key={tip.id} style={styles.tip}>
-          <View style={styles.tipNum}>
-            <Text style={styles.tipNumText}>{i + 1}</Text>
-          </View>
-          <Text style={styles.tipText}>
-            <Text style={styles.tipTitle}>{tip.title}. </Text>
-            {tip.text}
-          </Text>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        Dicas para esta semana
+      </Text>
+      <View style={styles.tips}>
+        {batch.tips.map((tip, i) => (
+          <Card key={tip.id} padding={16} style={styles.tip}>
+            <View style={styles.tipNum}>
+              <Text style={styles.tipNumText}>{i + 1}</Text>
+            </View>
+            <Text style={styles.tipText}>
+              <Text style={styles.strong}>{tip.title}. </Text>
+              {tip.text}
+            </Text>
+          </Card>
+        ))}
+      </View>
+
+      {batch.useful === null ? (
+        <View style={styles.feedback}>
+          <Button
+            title="👍 Foi útil"
+            variant="secondary"
+            compact
+            style={styles.flex}
+            onPress={() => onFeedback(true)}
+            disabled={sendingFeedback}
+          />
+          <Button
+            title="👎 Não foi útil"
+            variant="secondary"
+            compact
+            style={styles.flex}
+            onPress={() => onFeedback(false)}
+            disabled={sendingFeedback}
+          />
         </View>
-      ))}
-
-      <View style={styles.actions}>
-        {batch.useful === null ? (
-          <>
-            <Button title="👍 Foi útil" onPress={() => onFeedback(true)} loading={sendingFeedback} />
-            <Button title="👎 Não foi útil" variant="outline" onPress={() => onFeedback(false)} disabled={sendingFeedback} />
-          </>
-        ) : (
-          <Text style={styles.thanks}>
-            {batch.useful ? '👍 Você marcou esta análise como útil.' : '👎 Você marcou esta análise como não útil.'} Valeu pelo retorno!
-          </Text>
-        )}
-        {feedbackError ? <Text style={styles.error}>{feedbackError}</Text> : null}
-        <Button title="🔄 Gerar nova análise" variant="secondary" onPress={onRegenerate} loading={regenerating} />
-      </View>
+      ) : (
+        <Text style={styles.thanks}>
+          {batch.useful ? '👍 Você marcou esta análise como útil.' : '👎 Você marcou esta análise como não útil.'} Valeu pelo
+          retorno!
+        </Text>
+      )}
+      {feedbackError ? <Text style={styles.error}>{feedbackError}</Text> : null}
     </>
   );
 }
 
+/** Enquanto a IA analisa: blocos cinza pulsando no lugar do hero, do insight e das dicas. */
+function Skeleton() {
+  const opacity = useSharedValue(0.5);
+  useEffect(() => {
+    opacity.set(withRepeat(withTiming(1, { duration: 700 }), -1, true));
+  }, [opacity]);
+  const pulse = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+
+  return (
+    <View style={styles.skeleton} accessibilityLabel="Analisando seus gastos" accessibilityRole="progressbar">
+      <Text style={styles.skeletonText}>✦ Analisando seus gastos…</Text>
+      <Animated.View style={[styles.skeletonHero, pulse]} />
+      <Animated.View style={[styles.skeletonCard, pulse]} />
+      <Animated.View style={[styles.skeletonLine, pulse]} />
+      <Animated.View style={[styles.skeletonLine, pulse]} />
+      <Animated.View style={[styles.skeletonLine, pulse]} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 12 },
-  center: { alignItems: 'center', gap: 12, marginTop: 60 },
-  header: { alignItems: 'center', gap: 4, marginBottom: 4 },
-  robot: { fontSize: 48 },
-  title: { fontSize: 18, fontFamily: fonts.extrabold, color: colors.text },
-  muted: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center' },
-  badge: { backgroundColor: colors.purpleBg, paddingVertical: 3, paddingHorizontal: 10, borderRadius: 20, marginTop: 8 },
-  badgeText: { fontSize: 10, fontFamily: fonts.bold, color: colors.purple },
-  headlineCard: {
-    backgroundColor: colors.surface,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 4,
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
+  flex: { flex: 1 },
+
+  hero: { backgroundColor: theme.ai, borderRadius: radiusHero, padding: 22, gap: 8 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  heroOverline: {
+    flexShrink: 1,
+    fontSize: 11,
+    fontFamily: fonts.extrabold,
+    letterSpacing: 1.3,
+    textTransform: 'uppercase',
+    color: theme.aiInk,
   },
-  headlineAlert: { borderColor: colors.orange, backgroundColor: colors.orangeBg },
-  headlineTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
-  headlineText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
-  insight: { borderRadius: radius, padding: 16, borderLeftWidth: 4, borderLeftColor: colors.primary, gap: 6 },
-  insightTitle: { fontSize: 14, fontFamily: fonts.bold, color: colors.text },
-  insightText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 20 },
-  sectionTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, marginTop: 4 },
-  tip: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'flex-start',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radiusSm,
-    padding: 14,
-  },
-  tipNum: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.primaryLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tipNumText: { fontSize: 12, fontFamily: fonts.extrabold, color: colors.primary },
-  tipText: { flex: 1, fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
-  tipTitle: { fontFamily: fonts.bold, color: colors.text },
-  actions: { gap: 10, marginTop: 8 },
-  thanks: { fontSize: 13, fontFamily: fonts.medium, color: colors.textSecondary, textAlign: 'center' },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
+  confidence: { borderWidth: 1.5, borderColor: theme.aiInk, borderRadius: pill, paddingVertical: 3, paddingHorizontal: 10 },
+  confidenceText: { fontSize: 11, fontFamily: fonts.extrabold, color: theme.aiInk },
+  heroPeriod: { fontSize: 12, fontFamily: fonts.semibold, color: theme.aiInk, opacity: 0.7 },
+  heroTitle: { ...display(34, 38), color: theme.aiInk, marginTop: 6 },
+  heroText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.aiInk, opacity: 0.8 },
+
+  insightText: { fontSize: 14, lineHeight: 21, fontFamily: fonts.medium, color: theme.mut },
+  strong: { fontFamily: fonts.bold, color: theme.ink },
+
+  sectionTitle: { ...display(22), marginTop: 4 },
+  tips: { gap: 10 },
+  tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 14 },
+  tipNum: { width: 32, height: 32, borderRadius: pill, backgroundColor: theme.ac, alignItems: 'center', justifyContent: 'center' },
+  tipNumText: { fontSize: 14, fontFamily: fonts.extrabold, color: theme.acInk },
+  tipText: { flex: 1, fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
+
+  feedback: { flexDirection: 'row', gap: 10 },
+  thanks: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+
+  skeleton: { gap: 14 },
+  skeletonText: { fontSize: 13, fontFamily: fonts.bold, color: theme.ai, textAlign: 'center' },
+  skeletonHero: { height: 200, borderRadius: radiusHero, backgroundColor: theme.aiBg },
+  skeletonCard: { height: 96, borderRadius: radius, backgroundColor: theme.sf2 },
+  skeletonLine: { height: 64, borderRadius: radius, backgroundColor: theme.sf },
 });

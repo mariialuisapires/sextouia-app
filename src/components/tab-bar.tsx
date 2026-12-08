@@ -1,29 +1,40 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { DollarIcon, HomeIcon, PlusIcon, TargetIcon, UserIcon } from '@/components/icons';
-import { colors, fonts } from '@/constants/theme';
+import { PlusIcon } from '@/components/icons';
+import { fonts, pill, theme } from '@/constants/theme';
 
-const TABS: Record<string, { label: string; Icon: ComponentType<{ color: string }> }> = {
-  index: { label: 'Início', Icon: HomeIcon },
-  transacoes: { label: 'Transações', Icon: DollarIcon },
-  metas: { label: 'Metas', Icon: TargetIcon },
-  perfil: { label: 'Perfil', Icon: UserIcon },
+const LABELS: Record<string, string> = {
+  index: 'Início',
+  transacoes: 'Transações',
+  metas: 'Metas',
+  perfil: 'Perfil',
 };
+
+const BAR_HEIGHT = 68;
+
+/** Distância da barra até a borda de baixo da tela (acima do indicador de gestos do sistema). */
+function barBottom(insetBottom: number) {
+  return Math.max(insetBottom, 10) + 12;
+}
+
+/** Espaço que o conteúdo das abas precisa deixar no fim da rolagem para não ficar atrás da barra. */
+export function useTabBarSpace(): number {
+  const insets = useSafeAreaInsets();
+  return barBottom(insets.bottom) + BAR_HEIGHT + 30;
+}
 
 type Props = BottomTabBarProps & { onAddPress: () => void };
 
-/** Tab bar do protótipo: Início, Transações, botão + no meio, Metas, Perfil. */
+/** Tab bar flutuante em pílula: Início, Transações, botão + (verde-limão), Metas, Perfil. */
 export function TabBar({ state, emitter, navigateToTab, onAddPress }: Props) {
   const insets = useSafeAreaInsets();
 
   const items = state.routes.map((route, index) => {
-    const tab = TABS[route.name];
-    if (!tab) return null;
+    const label = LABELS[route.name];
+    if (!label) return null;
     const focused = state.index === index;
-    const color = focused ? colors.primary : colors.textMuted;
 
     // Mesmo fluxo da tab bar padrão do Expo Router 58.
     const onPress = () => {
@@ -38,20 +49,26 @@ export function TabBar({ state, emitter, navigateToTab, onAddPress }: Props) {
         style={styles.tab}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={tab.label}>
-        <tab.Icon color={color} />
-        <Text style={[styles.label, focused && styles.labelActive]}>{tab.label}</Text>
+        accessibilityLabel={label}>
+        <View style={[styles.dot, focused && styles.dotOn]} />
+        <Text style={[styles.label, focused && styles.labelActive]} numberOfLines={1}>
+          {label}
+        </Text>
       </Pressable>
     );
   });
 
   // O + fica entre a 2ª e a 3ª aba.
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.bar, { bottom: barBottom(insets.bottom) }]}>
       {items.slice(0, 2)}
-      <View style={styles.tab}>
-        <Pressable onPress={onAddPress} style={styles.fab} accessibilityRole="button" accessibilityLabel="Nova transação">
-          <PlusIcon color={colors.surface} />
+      <View style={styles.fabSlot}>
+        <Pressable
+          onPress={onAddPress}
+          style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Nova transação">
+          <PlusIcon color={theme.acInk} size={26} />
         </Pressable>
       </View>
       {items.slice(2)}
@@ -61,28 +78,36 @@ export function TabBar({ state, emitter, navigateToTab, onAddPress }: Props) {
 
 const styles = StyleSheet.create({
   bar: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    height: BAR_HEIGHT,
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingTop: 8,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    borderRadius: pill,
+    backgroundColor: theme.sf,
+    borderWidth: 1,
+    borderColor: theme.ln,
+    shadowColor: '#000',
+    shadowOpacity: 0.22,
+    shadowRadius: 17,
+    shadowOffset: { width: 0, height: 14 },
+    elevation: 12,
   },
-  tab: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 4 },
-  label: { fontSize: 10, fontFamily: fonts.medium, color: colors.textMuted },
-  labelActive: { fontFamily: fonts.bold, color: colors.primary },
+  tab: { flex: 1, height: 56, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  dot: { width: 5, height: 5, borderRadius: pill, backgroundColor: theme.acTx, opacity: 0 },
+  dotOn: { opacity: 1 },
+  label: { fontSize: 12, fontFamily: fonts.semibold, color: theme.mut },
+  labelActive: { fontFamily: fonts.extrabold, color: theme.ink },
+  fabSlot: { width: 70, alignItems: 'center' },
   fab: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    marginTop: -20,
-    backgroundColor: colors.primary,
+    width: 54,
+    height: 54,
+    borderRadius: pill,
+    backgroundColor: theme.ac,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
   },
+  fabPressed: { transform: [{ scale: 0.95 }] },
 });

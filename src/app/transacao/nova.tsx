@@ -2,16 +2,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
 import { DateField } from '@/components/date-field';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { MoneyField } from '@/components/money-field';
+import { Segmented } from '@/components/segmented';
 import { TextField } from '@/components/text-field';
-import { colors, fonts, radiusSm } from '@/constants/theme';
+import { display, fonts, pill, theme } from '@/constants/theme';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { getCategories } from '@/services/categories';
@@ -52,7 +56,7 @@ export default function NovaTransacao() {
       {existing.isError ? (
         <Text style={styles.loadError}>{getErrorMessage(existing.error)}</Text>
       ) : (
-        <ActivityIndicator style={styles.loading} color={colors.primary} />
+        <ActivityIndicator style={styles.loading} color={theme.ink} />
       )}
     </View>
   );
@@ -65,6 +69,7 @@ export default function NovaTransacao() {
 function DepositTransaction({ transaction, goalId }: { transaction: Transaction; goalId: string }) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
 
   const remove = useMutation({
     mutationFn: () => deleteTransaction(transaction.id),
@@ -74,6 +79,7 @@ function DepositTransaction({ transaction, goalId }: { transaction: Transaction;
       void queryClient.invalidateQueries({ queryKey: goalKeys.all });
       if (router.canGoBack()) router.back();
       else router.replace('/transacoes');
+      show('Aporte desfeito');
     },
     onError: (e) => Alert.alert('Não foi possível excluir', getErrorMessage(e)),
   });
@@ -93,12 +99,14 @@ function DepositTransaction({ transaction, goalId }: { transaction: Transaction;
     <View style={styles.screen}>
       <BackHeader title="Aporte em meta" fallbackHref="/transacoes" />
       <View style={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.depositCard}>
-          <Text style={styles.depositEmoji}>💰</Text>
+        <Card gap={6} style={styles.depositCard}>
+          <View style={styles.depositTile}>
+            <Text style={styles.depositEmoji}>💰</Text>
+          </View>
           <Text style={styles.depositTitle}>{transaction.description}</Text>
-          <Text style={styles.depositAmount}>- {formatMoney(transaction.amount)}</Text>
+          <Text style={styles.depositAmount}>−{formatMoney(transaction.amount)}</Text>
           <Text style={styles.depositDate}>{formatFullDate(transaction.date)}</Text>
-        </View>
+        </Card>
         <Text style={styles.depositInfo}>
           Este lançamento foi criado quando você guardou dinheiro na meta, por isso ele desconta do saldo da semana.
           Ele não pode ser editado; para corrigir, desfaça o aporte e guarde de novo.
@@ -142,10 +150,16 @@ function toFormValues(t?: Transaction): FormValues {
   };
 }
 
+const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
+  { value: 'expense', label: 'Despesa' },
+  { value: 'income', label: 'Receita' },
+];
+
 function TransactionForm({ transactionId, defaults }: { transactionId?: string; defaults: FormValues }) {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
-  const amountRef = useRef<TextInputInstance>(null);
+  const { show } = useToast();
+  const descriptionRef = useRef<TextInputInstance>(null);
   const editing = transactionId !== undefined;
 
   const categories = useQuery({ queryKey: ['categories'], queryFn: getCategories });
@@ -159,11 +173,12 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   const [errors, setErrors] = useState<Errors>({});
 
   // O trigger do banco recalcula o gasto da semana; aqui só relemos orçamento e listas.
-  function refreshAndClose() {
+  function refreshAndClose(message: string) {
     void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
     void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     if (router.canGoBack()) router.back();
     else router.replace('/transacoes');
+    show(message);
   }
 
   const save = useMutation({
@@ -181,13 +196,13 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
             }
           : old,
       );
-      refreshAndClose();
+      refreshAndClose(editing ? 'Alterações salvas' : 'Transação salva');
     },
   });
 
   const remove = useMutation({
     mutationFn: () => deleteTransaction(transactionId!),
-    onSuccess: refreshAndClose,
+    onSuccess: () => refreshAndClose('Transação excluída'),
     onError: (e) => Alert.alert('Não foi possível excluir', getErrorMessage(e)),
   });
 
@@ -197,6 +212,7 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
     if (!description.trim()) next.description = 'Informe uma descrição.';
     if (!(value > 0)) next.amount = 'Informe um valor maior que zero (ex.: 32,90).';
     setErrors(next);
+    if (!amount.trim()) show('Informe o valor da transação');
     if (Object.keys(next).length > 0) return;
 
     save.mutate({
@@ -220,29 +236,29 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
     <View style={styles.screen}>
       <BackHeader title={editing ? 'Editar Transação' : 'Nova Transação'} fallbackHref="/" />
       <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.typeRow}>
-          <TypeButton label="💸 Despesa" active={type === 'expense'} onPress={() => setType('expense')} />
-          <TypeButton label="💰 Receita" active={type === 'income'} onPress={() => setType('income')} />
+        <Segmented options={TYPE_OPTIONS} value={type} onChange={setType} />
+
+        <View style={styles.amount}>
+          <MoneyField
+            label="Valor (R$)"
+            size={56}
+            align="center"
+            value={amount}
+            onChangeText={setAmount}
+            autoFocus={!editing}
+            returnKeyType="next"
+            onSubmitEditing={() => descriptionRef.current?.focus()}
+            error={errors.amount}
+          />
         </View>
 
         <TextField
+          ref={descriptionRef}
           label="Descrição"
           value={description}
           onChangeText={setDescription}
           placeholder="Ex: Supermercado Big"
-          returnKeyType="next"
-          onSubmitEditing={() => amountRef.current?.focus()}
           error={errors.description}
-        />
-        <TextField
-          ref={amountRef}
-          label="Valor (R$)"
-          value={amount}
-          onChangeText={setAmount}
-          placeholder="0,00"
-          keyboardType="decimal-pad"
-          style={styles.amountInput}
-          error={errors.amount}
         />
         <DateField label="Data" value={date} onChange={(d) => d && setDate(d)} maximumDate={fromIsoDate(todayIso())} />
         <CategoryPicker categories={categories.data} value={categoryId} onChange={setCategoryId} />
@@ -257,43 +273,18 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   );
 }
 
-function TypeButton({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.typeButton, active ? styles.typeActive : styles.typeInactive]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}>
-      <Text style={[styles.typeText, active && styles.typeTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: theme.bg },
   loading: { marginTop: 40 },
-  loadError: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', margin: 20 },
-  content: { paddingHorizontal: 20, paddingTop: 12, gap: 16 },
-  typeRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  typeButton: { flex: 1, paddingVertical: 12, borderRadius: radiusSm, alignItems: 'center' },
-  typeActive: { backgroundColor: colors.primary },
-  typeInactive: { borderWidth: 2, borderColor: colors.primary },
-  typeText: { fontSize: 13, fontFamily: fonts.bold, color: colors.primary },
-  typeTextActive: { color: colors.surface },
-  amountInput: { fontSize: 24, fontFamily: fonts.bold },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
-  depositCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
-    alignItems: 'center',
-    gap: 4,
-  },
-  depositEmoji: { fontSize: 36 },
-  depositTitle: { fontSize: 15, fontFamily: fonts.bold, color: colors.text, textAlign: 'center' },
-  depositAmount: { fontSize: 24, fontFamily: fonts.extrabold, color: colors.red },
-  depositDate: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted },
-  depositInfo: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
+  loadError: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 18 },
+  amount: { paddingVertical: 10 },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  depositCard: { alignItems: 'center', paddingVertical: 24 },
+  depositTile: { width: 64, height: 64, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
+  depositEmoji: { fontSize: 30 },
+  depositTitle: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink, textAlign: 'center', marginTop: 6 },
+  depositAmount: display(34),
+  depositDate: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut },
+  depositInfo: { fontSize: 13, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
 });

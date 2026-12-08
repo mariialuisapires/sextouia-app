@@ -3,9 +3,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { Chip } from '@/components/chip';
 import { ScreenHeader } from '@/components/screen-header';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
-import { colors, fonts, radius } from '@/constants/theme';
+import { display, fonts, pill, radius, theme } from '@/constants/theme';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { goalKeys } from '@/services/goals';
@@ -17,26 +21,28 @@ import {
   type TransactionFilter,
 } from '@/services/transactions';
 import { addDays, formatWeekRange, todayIso, weekStartOf } from '@/utils/date';
+import { formatMoney } from '@/utils/money';
 
-type Chip = 'all' | 'expense' | 'income' | 'uncategorized';
+type ChipKey = 'all' | 'expense' | 'income' | 'uncategorized';
 
-const CHIPS: { key: Chip; label: string }[] = [
+const CHIPS: { key: ChipKey; label: string }[] = [
   { key: 'all', label: 'Todas' },
   { key: 'expense', label: 'Despesas' },
   { key: 'income', label: 'Receitas' },
-  { key: 'uncategorized', label: 'Não categoriz.' },
+  { key: 'uncategorized', label: 'Sem categoria' },
 ];
 
 type Params = { semana?: string; filtro?: string };
 
 export default function Transacoes() {
   const queryClient = useQueryClient();
+  const tabBarSpace = useTabBarSpace();
   const params = useLocalSearchParams<Params>();
   const currentWeek = weekStartOf(todayIso());
 
   // A lista mostra uma semana (segunda a domingo), como no protótipo; dá para voltar às anteriores.
   const [week, setWeek] = useState(params.semana ?? currentWeek);
-  const [chip, setChip] = useState<Chip>(params.filtro === 'uncategorized' ? 'uncategorized' : 'all');
+  const [chip, setChip] = useState<ChipKey>(params.filtro === 'uncategorized' ? 'uncategorized' : 'all');
 
   // Chegar nesta aba com ?semana=... ou ?filtro=... (ex.: depois de importar um extrato) troca a semana/filtro.
   // Ajuste de estado durante a renderização, no padrão recomendado pelo React (sem useEffect).
@@ -50,7 +56,7 @@ export default function Transacoes() {
     if (params.filtro === 'uncategorized') setChip('uncategorized');
   }
 
-  // "Não categoriz." é uma lista do que falta revisar: mostra todas as semanas.
+  // "Sem categoria" é uma lista do que falta revisar: mostra todas as semanas.
   const allWeeks = chip === 'uncategorized';
   const weekEnd = addDays(week, 6);
 
@@ -84,17 +90,26 @@ export default function Transacoes() {
   }
 
   const isCurrentWeek = week === currentWeek;
-  const weekLabel = allWeeks
-    ? 'Todas as semanas'
-    : `${isCurrentWeek ? 'Esta semana' : 'Semana'} · ${formatWeekRange(week, weekEnd)}`;
+  const weekLabel = allWeeks ? 'Todas as semanas' : `${isCurrentWeek ? 'Esta semana' : 'Semana'} · ${formatWeekRange(week, weekEnd)}`;
+
+  // Entradas e saídas da semana inteira, sem o filtro do chip (com "Todas" é a mesma consulta da lista, vem do cache).
+  const weekFilter: TransactionFilter = { from: week, to: weekEnd };
+  const weekTotals = useQuery({
+    queryKey: transactionKeys.list(weekFilter),
+    queryFn: () => getTransactions(weekFilter),
+    enabled: !allWeeks,
+  });
+  const totals = sumByType(weekTotals.data ?? []);
 
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Transações" />
 
-      <View style={styles.weekRow}>
+      <View style={styles.weekNav}>
         <WeekArrow label="‹" hint="Semana anterior" disabled={allWeeks} onPress={() => setWeek(addDays(week, -7))} />
-        <Text style={styles.weekLabel}>{weekLabel}</Text>
+        <Text style={styles.weekLabel} numberOfLines={1}>
+          {weekLabel}
+        </Text>
         <WeekArrow
           label="›"
           hint="Próxima semana"
@@ -103,59 +118,81 @@ export default function Transacoes() {
         />
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsScroll}>
-        {CHIPS.map((c) => {
-          const active = c.key === chip;
-          return (
-            <Pressable
-              key={c.key}
-              onPress={() => setChip(c.key)}
-              style={[styles.chip, active && styles.chipActive]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}>
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarSpace }]}
         refreshControl={
-          <RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} tintColor={colors.primary} />
+          <RefreshControl
+            refreshing={list.isRefetching}
+            onRefresh={() => {
+              void list.refetch();
+              if (!allWeeks) void weekTotals.refetch();
+            }}
+            tintColor={theme.ink}
+          />
         }>
+        {allWeeks ? null : (
+          <View style={styles.summary}>
+            <Card padding={16} gap={4} style={styles.flex}>
+              <Text style={styles.summaryLabel}>Entradas</Text>
+              <Text style={[styles.summaryValue, { color: theme.pos }]} numberOfLines={1} adjustsFontSizeToFit>
+                {weekTotals.data ? formatMoney(totals.income) : '—'}
+              </Text>
+            </Card>
+            <Card padding={16} gap={4} style={styles.flex}>
+              <Text style={styles.summaryLabel}>Saídas</Text>
+              <Text style={styles.summaryValue} numberOfLines={1} adjustsFontSizeToFit>
+                {weekTotals.data ? formatMoney(totals.expense) : '—'}
+              </Text>
+            </Card>
+          </View>
+        )}
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={styles.chips}>
+          {CHIPS.map((c) => (
+            <Chip key={c.key} label={c.label} selected={c.key === chip} onPress={() => setChip(c.key)} />
+          ))}
+        </ScrollView>
+
         {list.isError ? (
           <Text style={styles.errorText}>{getErrorMessage(list.error)}</Text>
         ) : !list.data ? (
-          <ActivityIndicator style={styles.loading} color={colors.primary} />
+          <ActivityIndicator style={styles.loading} color={theme.ink} />
         ) : list.data.length === 0 ? (
-          <View style={styles.card}>
+          <View style={styles.listCard}>
             <Text style={styles.empty}>{emptyText(chip)}</Text>
           </View>
         ) : (
-          <>
-            <View style={styles.card}>
-              {list.data.map((t, i) => (
-                <TransactionItem
-                  key={t.id}
-                  transaction={t}
-                  isLast={i === list.data.length - 1}
-                  onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
-                  onLongPress={() => confirmDelete(t)}
-                />
-              ))}
-            </View>
-            {allWeeks ? (
-              <Text style={styles.reviewLink} onPress={() => router.push('/categorizacao')}>
-                🤖 Revisar e categorizar com a IA →
-              </Text>
-            ) : null}
-            <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
-          </>
+          <View style={styles.listCard}>
+            {list.data.map((t) => (
+              <TransactionItem
+                key={t.id}
+                transaction={t}
+                onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
+                onLongPress={() => confirmDelete(t)}
+              />
+            ))}
+          </View>
         )}
+
+        <Button title="✦ Revisar e categorizar com a IA →" variant="ai" onPress={() => router.push('/categorizacao')} />
+        <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
       </ScrollView>
     </View>
   );
+}
+
+function sumByType(transactions: Transaction[]) {
+  let income = 0;
+  let expense = 0;
+  for (const t of transactions) {
+    if (t.type === 'income') income += t.amount;
+    else expense += t.amount;
+  }
+  return { income, expense };
 }
 
 function WeekArrow({ label, hint, disabled, onPress }: { label: string; hint: string; disabled: boolean; onPress: () => void }) {
@@ -163,78 +200,56 @@ function WeekArrow({ label, hint, disabled, onPress }: { label: string; hint: st
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={8}
-      style={[styles.weekArrow, disabled && styles.weekArrowDisabled]}
+      hitSlop={6}
+      style={({ pressed }) => [styles.weekArrow, disabled && styles.weekArrowDisabled, pressed && styles.pressed]}
       accessibilityRole="button"
-      accessibilityLabel={hint}>
+      accessibilityLabel={hint}
+      accessibilityState={{ disabled }}>
       <Text style={styles.weekArrowText}>{label}</Text>
     </Pressable>
   );
 }
 
-function emptyText(chip: Chip) {
-  switch (chip) {
-    case 'expense':
-      return 'Nenhuma despesa nesta semana.';
-    case 'income':
-      return 'Nenhuma receita nesta semana.';
-    case 'uncategorized':
-      return 'Nenhuma transação sem categoria. 🎉';
-    default:
-      return 'Nenhuma transação nesta semana.';
-  }
+function emptyText(chip: ChipKey) {
+  return chip === 'uncategorized' ? 'Nenhuma transação sem categoria. 🎉' : 'Nenhuma transação neste filtro.';
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  weekRow: {
+  screen: { flex: 1, backgroundColor: theme.bg },
+  flex: { flex: 1 },
+  pressed: { opacity: 0.7 },
+  weekNav: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    marginTop: -8,
-    marginBottom: 14,
-  },
-  weekLabel: { flex: 1, textAlign: 'center', fontSize: 13, fontFamily: fonts.semibold, color: colors.textSecondary },
-  weekArrow: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surface,
+    gap: 8,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 5,
+    borderRadius: pill,
+    backgroundColor: theme.sf,
     borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: theme.ln,
   },
+  weekLabel: { flex: 1, textAlign: 'center', fontSize: 14, fontFamily: fonts.bold, color: theme.ink },
+  weekArrow: { width: 40, height: 40, borderRadius: pill, backgroundColor: theme.sf2, alignItems: 'center', justifyContent: 'center' },
   weekArrowDisabled: { opacity: 0.35 },
-  weekArrowText: { fontSize: 18, lineHeight: 20, fontFamily: fonts.bold, color: colors.primary },
-  chipsScroll: { flexGrow: 0 },
-  chips: { gap: 8, paddingHorizontal: 20, marginBottom: 14 },
-  chip: {
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  chipActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-  chipText: { fontSize: 12, fontFamily: fonts.semibold, color: colors.textSecondary },
-  chipTextActive: { color: colors.surface },
-  content: { paddingBottom: 24 },
+  weekArrowText: { fontSize: 20, lineHeight: 22, fontFamily: fonts.bold, color: theme.ink },
+  content: { paddingHorizontal: 20, gap: 14 },
+  summary: { flexDirection: 'row', gap: 12 },
+  summaryLabel: { fontSize: 13, fontFamily: fonts.semibold, color: theme.mut },
+  summaryValue: display(24),
+  chipsScroll: { flexGrow: 0, marginHorizontal: -20 },
+  chips: { gap: 8, paddingHorizontal: 20 },
   loading: { marginTop: 40 },
-  card: {
-    backgroundColor: colors.surface,
+  listCard: {
+    backgroundColor: theme.sf,
     borderRadius: radius,
     borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    marginHorizontal: 20,
-    marginBottom: 12,
+    borderColor: theme.ln,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
   },
-  empty: { fontSize: 13, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center', paddingVertical: 20 },
-  hint: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center' },
-  reviewLink: { fontSize: 13, fontFamily: fonts.semibold, color: colors.purple, textAlign: 'center', marginBottom: 10 },
-  errorText: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', margin: 20 },
+  empty: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center', paddingVertical: 20 },
+  hint: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', marginVertical: 20 },
 });

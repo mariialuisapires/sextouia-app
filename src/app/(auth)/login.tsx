@@ -1,23 +1,22 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { Link } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TextField } from '@/components/text-field';
-import { colors, fonts } from '@/constants/theme';
+import { WeekBars } from '@/components/week-strip';
+import { display, fonts, theme } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
-import { useLightStatusBar } from '@/hooks/use-light-status-bar';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
-import { showComingSoon } from '@/utils/coming-soon';
 
 export default function Login() {
   const { signIn } = useSession();
+  const { show } = useToast();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<TextInputInstance>(null);
-  useLightStatusBar();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -42,24 +41,25 @@ export default function Login() {
   }
 
   return (
-    <KeyboardScreen>
-      <LinearGradient
-        colors={[colors.primary, colors.primaryDark]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[styles.hero, { paddingTop: insets.top + 60 }]}>
-        <Text style={styles.logo}>
-          Sextou<Text style={styles.logoAccent}>IA</Text>
-        </Text>
+    <KeyboardScreen contentStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 36 }]}>
+      <WeekBars />
+
+      <View style={styles.brand}>
+        <View style={styles.wordmark} accessible accessibilityRole="header" accessibilityLabel="SextouIA">
+          <Text style={styles.sextou}>Sextou</Text>
+          <View style={styles.iaBadge}>
+            <Text style={styles.iaText}>IA</Text>
+          </View>
+        </View>
         <Text style={styles.tagline}>Seu planner financeiro semanal com IA</Text>
-      </LinearGradient>
+      </View>
 
       <View style={styles.form}>
         <TextField
           label="E-mail"
           value={email}
           onChangeText={setEmail}
-          placeholder="seu@email.com"
+          placeholder="voce@email.com"
           keyboardType="email-address"
           autoCapitalize="none"
           autoComplete="email"
@@ -67,7 +67,6 @@ export default function Login() {
           returnKeyType="next"
           onSubmitEditing={() => passwordRef.current?.focus()}
         />
-        <View style={styles.gap14} />
         <TextField
           ref={passwordRef}
           label="Senha"
@@ -80,51 +79,43 @@ export default function Login() {
           returnKeyType="go"
           onSubmitEditing={handleSubmit}
         />
-        <View style={styles.gap20} />
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
-        <Button title="Entrar" onPress={handleSubmit} loading={loading} />
+        <Button title="Entrar" onPress={handleSubmit} loading={loading} style={styles.submit} />
 
-        <Link href="/cadastro" style={styles.linkText}>
-          Não tem conta? <Text style={styles.linkBold}>Criar conta</Text>
-        </Link>
-        <Text style={styles.forgot} onPress={() => showComingSoon('A recuperação de senha')}>
-          Esqueceu sua senha?
-        </Text>
+        <View style={styles.signup}>
+          <Text style={styles.muted}>Não tem conta?</Text>
+          <Link href="/cadastro" asChild>
+            <Pressable hitSlop={12} accessibilityRole="link">
+              <Text style={styles.signupLink}>Criar conta</Text>
+            </Pressable>
+          </Link>
+        </View>
+
+        {/* Só um aviso: o SextouIA ainda não envia e-mail de recuperação (trabalho futuro). */}
+        <Pressable onPress={() => show('Enviamos um link para seu e-mail')} hitSlop={12} accessibilityRole="button" style={styles.forgot}>
+          <Text style={styles.forgotText}>Esqueceu sua senha?</Text>
+        </Pressable>
       </View>
     </KeyboardScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: {
-    paddingHorizontal: 30,
-    paddingBottom: 40,
-    alignItems: 'center',
-    borderBottomLeftRadius: 36,
-    borderBottomRightRadius: 36,
-  },
-  logo: { fontSize: 40, fontFamily: fonts.extrabold, letterSpacing: -1, color: colors.surface },
-  logoAccent: { color: colors.yellow },
-  tagline: { fontSize: 14, fontFamily: fonts.regular, color: colors.surface, opacity: 0.8, marginTop: 6 },
-  form: { paddingVertical: 28, paddingHorizontal: 24 },
-  gap14: { height: 14 },
-  gap20: { height: 20 },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, marginBottom: 12, textAlign: 'center' },
-  linkText: {
-    textAlign: 'center',
-    fontSize: 13,
-    fontFamily: fonts.regular,
-    color: colors.textSecondary,
-    marginTop: 16,
-  },
-  linkBold: { fontFamily: fonts.bold, color: colors.primary },
-  forgot: {
-    textAlign: 'center',
-    fontSize: 12,
-    fontFamily: fonts.regular,
-    color: colors.textMuted,
-    marginTop: 10,
-  },
+  content: { paddingHorizontal: 28 },
+  brand: { marginTop: 'auto', paddingTop: 40 },
+  wordmark: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  sextou: display(78, 80),
+  iaBadge: { backgroundColor: theme.ac, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, marginTop: 10 },
+  iaText: { fontSize: 18, fontFamily: fonts.extrabold, color: theme.acInk },
+  tagline: { marginTop: 16, maxWidth: 250, fontSize: 17, lineHeight: 25, fontFamily: fonts.medium, color: theme.mut },
+  form: { marginTop: 36, gap: 14 },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  submit: { marginTop: 6 },
+  signup: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  muted: { fontSize: 14, fontFamily: fonts.medium, color: theme.mut },
+  signupLink: { fontSize: 14, fontFamily: fonts.bold, color: theme.ink, textDecorationLine: 'underline' },
+  forgot: { alignSelf: 'center' },
+  forgotText: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
 });

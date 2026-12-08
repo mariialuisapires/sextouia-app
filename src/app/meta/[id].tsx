@@ -1,4 +1,4 @@
-// Detalhe da meta e aportes (o protótipo não tem esta tela; segue o mesmo visual das outras).
+// Detalhe da meta e aportes (tela 11).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -7,9 +7,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { KeyboardScreen } from '@/components/keyboard-screen';
-import { TextField } from '@/components/text-field';
-import { colors, fonts, radius } from '@/constants/theme';
+import { MoneyField } from '@/components/money-field';
+import { ProgressBar } from '@/components/progress-bar';
+import { display, fonts, theme } from '@/constants/theme';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { budgetKeys } from '@/services/budgets';
 import { deleteGoal, depositToGoal, getGoal, goalKeys, type Goal } from '@/services/goals';
@@ -21,6 +24,7 @@ export default function MetaDetalhe() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
   const goal = useQuery({ queryKey: goalKeys.detail(id), queryFn: () => getGoal(id) });
 
   const [amount, setAmount] = useState('');
@@ -28,16 +32,14 @@ export default function MetaDetalhe() {
 
   const deposit = useMutation({
     mutationFn: (value: number) => depositToGoal(id, value),
-    onSuccess: (updated) => {
+    onSuccess: (updated, value) => {
       queryClient.setQueryData(goalKeys.detail(id), updated);
       // O aporte vira uma despesa na semana: relemos metas, orçamento e transações.
       void queryClient.invalidateQueries({ queryKey: goalKeys.all });
       void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       setAmount('');
-      if (updated.status === 'completed') {
-        Alert.alert('Meta concluída! 🎉', `Você juntou ${formatMoney(updated.targetAmount)} para "${updated.title}".`);
-      }
+      show(updated.status === 'completed' ? 'Meta concluída! 🎉' : `${formatMoney(value)} guardados na meta`);
     },
     onError: (e) => setError(getErrorMessage(e)),
   });
@@ -51,6 +53,7 @@ export default function MetaDetalhe() {
       void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
       if (router.canGoBack()) router.back();
       else router.replace('/metas');
+      show('Meta apagada');
     },
     onError: (e) => Alert.alert('Não foi possível apagar', getErrorMessage(e)),
   });
@@ -95,7 +98,7 @@ export default function MetaDetalhe() {
         {goal.isError ? (
           <Text style={styles.error}>{getErrorMessage(goal.error)}</Text>
         ) : (
-          <ActivityIndicator style={styles.loading} color={colors.primary} />
+          <ActivityIndicator style={styles.loading} color={theme.ink} />
         )}
       </View>
     );
@@ -107,123 +110,153 @@ export default function MetaDetalhe() {
   return (
     <View style={styles.screen}>
       <BackHeader title="Meta" fallbackHref="/metas" />
-      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.hero}>
-          <Text style={styles.heroEmoji}>{g.emoji}</Text>
-          <Text style={styles.title}>{g.title}</Text>
-          {g.description ? <Text style={styles.description}>{g.description}</Text> : null}
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.amounts}>
-            <Text style={styles.current}>{formatMoney(g.currentAmount)}</Text> de {formatMoney(g.targetAmount)}
+      <KeyboardScreen contentStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+        <Card variant="hero" gap={6}>
+          <View style={styles.heroHead}>
+            <View style={styles.heroTile}>
+              <Text style={styles.heroEmoji}>{g.emoji}</Text>
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.heroTitle} numberOfLines={2} accessibilityRole="header">
+                {g.title}
+              </Text>
+              {g.description ? (
+                <Text style={styles.heroMuted} numberOfLines={2}>
+                  {g.description}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+            {formatMoney(g.currentAmount)}
           </Text>
-          <View style={styles.bar}>
-            <View style={[styles.barFill, { width: `${Math.min(g.percent, 100)}%` }, !active && styles.barDone]} />
-          </View>
+          <Text style={styles.heroMuted}>de {formatMoney(g.targetAmount)}</Text>
+          <ProgressBar
+            value={g.percent / 100}
+            height={12}
+            color={theme.heroBar}
+            track={theme.heroTrack}
+            style={styles.heroBar}
+          />
           <View style={styles.row}>
-            <Text style={styles.small}>{Math.floor(g.percent)}% guardado</Text>
-            {active ? <Text style={styles.small}>Faltam {formatMoney(g.remaining)}</Text> : null}
+            <Text style={styles.heroFoot}>{Math.floor(g.percent)}% guardado</Text>
+            {active ? (
+              <Text style={styles.heroFoot}>Faltam {formatMoney(g.remaining)}</Text>
+            ) : g.status === 'completed' && g.completedAt ? (
+              <Text style={styles.heroFoot}>Concluída em {formatFullDate(g.completedAt.slice(0, 10))} 🎉</Text>
+            ) : null}
           </View>
-          {active ? <SavingPlanHint goal={g} /> : null}
-          {g.status === 'completed' && g.completedAt ? (
-            <Text style={styles.doneText}>Meta concluída em {formatFullDate(g.completedAt.slice(0, 10))} 🎉</Text>
-          ) : null}
-        </View>
+        </Card>
+
+        {active ? <SavingPlan goal={g} /> : null}
 
         {active ? (
           <View style={styles.depositBox}>
-            <TextField
-              label="Quanto você quer guardar agora? (R$)"
-              value={amount}
-              onChangeText={setAmount}
-              placeholder="50,00"
-              keyboardType="decimal-pad"
-              style={styles.depositInput}
-              error={error ?? undefined}
-            />
-            <Button title="Guardar dinheiro 💰" onPress={handleDeposit} loading={deposit.isPending} />
-            <Text style={styles.small}>O valor guardado é descontado do saldo desta semana.</Text>
+            <Card>
+              <MoneyField
+                label="Quanto você quer guardar agora? (R$)"
+                size={40}
+                value={amount}
+                onChangeText={setAmount}
+                placeholder="50,00"
+                error={error ?? undefined}
+              />
+            </Card>
+            <Button title="Guardar dinheiro" onPress={handleDeposit} loading={deposit.isPending} />
+            <Text style={styles.note}>O valor guardado sai do saldo desta semana e vira um lançamento em Investimentos.</Text>
           </View>
         ) : null}
 
-        {g.status !== 'cancelled' ? (
+        <View style={styles.actions}>
+          {g.status !== 'cancelled' ? (
+            <Button
+              title="Editar meta"
+              variant="secondary"
+              compact
+              style={styles.flex}
+              onPress={() => router.push({ pathname: '/meta/nova', params: { id: g.id } })}
+            />
+          ) : null}
           <Button
-            title="Editar meta"
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/meta/nova', params: { id: g.id } })}
+            title="Apagar meta"
+            variant="danger"
+            compact
+            style={styles.flex}
+            onPress={() => confirmDelete(g)}
+            loading={remove.isPending}
           />
-        ) : null}
-        <Button title="Apagar meta" variant="danger" onPress={() => confirmDelete(g)} loading={remove.isPending} />
+        </View>
       </KeyboardScreen>
     </View>
   );
 }
 
 /** Quanto guardar por semana até o prazo (calculado pela API com as semanas de segunda a domingo). */
-function SavingPlanHint({ goal }: { goal: Goal }) {
-  if (goal.deadline === null) return null;
+function SavingPlan({ goal }: { goal: Goal }) {
+  if (goal.deadline === null) {
+    return (
+      <Card>
+        <Text style={styles.planText}>Defina uma data para ver quanto guardar por semana.</Text>
+      </Card>
+    );
+  }
   const deadline = formatFullDate(goal.deadline);
 
   if (goal.deadlinePassed) {
     return (
-      <View style={[styles.hint, styles.hintLate]}>
-        <Text style={styles.hintText}>
-          ⏰ O prazo terminou em {deadline}. Edite a meta para definir uma nova data.
-        </Text>
-      </View>
+      <Card variant="warn">
+        <Text style={styles.planLate}>O prazo terminou em {deadline}. Edite a meta para definir uma nova data.</Text>
+      </Card>
     );
   }
   if (goal.weeklyAmount === null || goal.weeksLeft === null) return null;
 
+  const thisWeek = goal.weeksLeft === 1;
   return (
-    <View style={styles.hint}>
-      <Text style={styles.hintText}>
-        {goal.weeksLeft === 1 ? (
-          <>
-            📅 O prazo é nesta semana (até {deadline}): guarde{' '}
-            <Text style={styles.hintStrong}>{formatMoney(goal.weeklyAmount)}</Text> para concluir.
-          </>
-        ) : (
-          <>
-            📅 Para chegar até {deadline}, guarde <Text style={styles.hintStrong}>{formatMoney(goal.weeklyAmount)}</Text>{' '}
-            por semana ({goal.weeksLeft} semanas, contando esta).
-          </>
-        )}
+    <Card gap={4}>
+      <Text style={styles.planText}>
+        {thisWeek ? `O prazo é nesta semana (até ${deadline}): guarde` : `Para chegar até ${deadline}, guarde`}
       </Text>
-    </View>
+      <Text style={styles.planValue}>
+        {formatMoney(goal.weeklyAmount)}
+        {thisWeek ? '' : ' por semana'}
+      </Text>
+      <Text style={styles.planText}>
+        {thisWeek ? 'para concluir.' : `(${goal.weeksLeft} semanas, contando esta).`}
+      </Text>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  hint: { backgroundColor: colors.primaryLight, borderRadius: 10, padding: 12, marginTop: 4 },
-  hintLate: { backgroundColor: colors.orangeBg },
-  hintText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, lineHeight: 19 },
-  hintStrong: { fontFamily: fonts.bold, color: colors.primaryDark },
-  screen: { flex: 1, backgroundColor: colors.background },
+  screen: { flex: 1, backgroundColor: theme.bg },
   loading: { marginTop: 40 },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 16 },
-  hero: { alignItems: 'center', gap: 4 },
-  heroEmoji: { fontSize: 48, marginBottom: 4 },
-  title: { fontSize: 20, fontFamily: fonts.extrabold, color: colors.text, textAlign: 'center' },
-  description: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'center' },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: radius,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 8,
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 16 },
+  flex: { flex: 1, minWidth: 0 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+
+  heroHead: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 10 },
+  heroTile: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: theme.heroTrack,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  amounts: { fontSize: 14, fontFamily: fonts.regular, color: colors.textSecondary },
-  current: { fontSize: 22, fontFamily: fonts.extrabold, color: colors.primaryDark },
-  bar: { height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 4 },
-  barDone: { backgroundColor: colors.green },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  small: { fontSize: 12, fontFamily: fonts.regular, color: colors.textMuted },
-  doneText: { fontSize: 13, fontFamily: fonts.bold, color: colors.green },
+  heroEmoji: { fontSize: 26 },
+  heroTitle: { ...display(26, 30), color: theme.heroInk },
+  heroMuted: { fontSize: 13, fontFamily: fonts.medium, color: theme.heroMut },
+  heroValue: { ...display(48, 54), color: theme.heroInk },
+  heroBar: { marginTop: 10, marginBottom: 4 },
+  heroFoot: { fontSize: 12, fontFamily: fonts.semibold, color: theme.heroMut },
+
+  planText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.mut },
+  planValue: { ...display(30, 36), color: theme.acTx },
+  planLate: { fontSize: 14, lineHeight: 20, fontFamily: fonts.semibold, color: theme.warn },
+
   depositBox: { gap: 12 },
-  depositInput: { fontSize: 20, fontFamily: fonts.bold },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center', margin: 20 },
+  note: { fontSize: 12, lineHeight: 17, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
+  actions: { flexDirection: 'row', gap: 10 },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', margin: 20 },
 });

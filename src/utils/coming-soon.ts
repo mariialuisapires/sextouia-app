@@ -1,6 +1,7 @@
-import { Alert } from 'react-native';
+import { useToast } from '@/contexts/toast';
 
-/** Aviso para funções que ainda serão implementadas nas próximas sprints. */
-export function showComingSoon(feature: string) {
-  Alert.alert('Em breve', `${feature} estará disponível em uma próxima versão do SextouIA.`);
+/** Aviso (toast) para funções que ainda não existem no SextouIA. */
+export function useComingSoon(): () => void {
+  const { show } = useToast();
+  return () => show('Disponível em breve');
 }

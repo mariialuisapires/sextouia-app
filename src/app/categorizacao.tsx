@@ -1,25 +1,39 @@
-// Categorização (protótipo, tela 7): revisar o que a IA/as regras categorizaram e o que ficou pendente.
+// Categorização (tela 07): revisar o que a IA/as regras categorizaram e o que ficou pendente.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
+import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BackHeader } from '@/components/back-header';
+import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { colors, fonts, radiusSm } from '@/constants/theme';
+import { Card } from '@/components/card';
+import { CategoryPicker } from '@/components/category-picker';
+import { Overline } from '@/components/overline';
+import { fonts, radius, theme } from '@/constants/theme';
+import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
+import { categoryKeys, getCategories } from '@/services/categories';
 import { categorizeKeys, categorizeTransactions, type CategorizeResult, type CategorySource } from '@/services/imports';
-import { getTransactions, transactionKeys, type Transaction } from '@/services/transactions';
+import { getTransactions, transactionKeys, updateTransaction, type Transaction } from '@/services/transactions';
 import { categoryEmoji } from '@/utils/category-icons';
 import { formatMoney } from '@/utils/money';
 
 const PENDING_FILTER = { uncategorized: true };
 
-const SOURCE_LABEL: Record<CategorySource, string> = { ai: '🤖 IA', rules: '🏷️ regra', manual: '✋ você' };
+const SOURCE_BADGE: Record<CategorySource | 'pending', { label: string; color: string; background: string }> = {
+  ai: { label: 'IA', color: theme.ai, background: theme.aiBg },
+  rules: { label: 'REGRA', color: theme.mut, background: theme.sf2 },
+  manual: { label: 'VOCÊ', color: theme.acTx, background: theme.sf2 },
+  pending: { label: 'PENDENTE', color: theme.warn, background: theme.warnBg },
+};
 
 export default function Categorizacao() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { show } = useToast();
+  const [openId, setOpenId] = useState<string | null>(null);
 
   // Preenchido pela tela Importar (ou pelo botão abaixo); vazio quando a tela é aberta direto.
   const last = useQuery<CategorizeResult | null>({
@@ -31,6 +45,7 @@ export default function Categorizacao() {
     queryKey: transactionKeys.list(PENDING_FILTER),
     queryFn: () => getTransactions(PENDING_FILTER),
   });
+  const categories = useQuery({ queryKey: categoryKeys.all, queryFn: getCategories });
 
   const categorize = useMutation({
     mutationFn: categorizeTransactions,
@@ -40,131 +55,187 @@ export default function Categorizacao() {
     },
   });
 
+  // Escolher a categoria aqui mesmo: salva só a categoria e marca a linha como "VOCÊ".
+  const assign = useMutation({
+    mutationFn: ({ t, categoryId }: { t: Transaction; categoryId: string | null }) =>
+      updateTransaction(t.id, {
+        description: t.description,
+        amount: t.amount,
+        date: t.date,
+        type: t.type,
+        notes: t.notes,
+        categoryId,
+      }),
+    onSuccess: (saved) => {
+      queryClient.setQueryData<CategorizeResult | null>(categorizeKeys.last, (old) => {
+        const list = old ? old.transactions : [];
+        const exists = list.some((c) => c.transaction.id === saved.id);
+        const transactions = exists
+          ? list.map((c) => (c.transaction.id === saved.id ? { transaction: saved, source: 'manual' as const } : c))
+          : [...list, { transaction: saved, source: 'manual' as const }];
+        return { categorized: old ? old.categorized : 0, remaining: old ? old.remaining : 0, transactions };
+      });
+      void queryClient.invalidateQueries({ queryKey: transactionKeys.all });
+      setOpenId(null);
+    },
+    onError: (e) => show(getErrorMessage(e)),
+  });
+
   const pendingList = pending.data ?? [];
   // Se a pessoa tirou a categoria de alguma ao revisar, ela aparece só entre as pendentes.
   const pendingIds = new Set(pendingList.map((t) => t.id));
   const categorized = (last.data ? last.data.transactions : []).filter((c) => !pendingIds.has(c.transaction.id));
   const usedAi = categorized.some((c) => c.source === 'ai');
+  const rows: { t: Transaction; source: CategorySource | 'pending' }[] = [
+    ...categorized.map((c) => ({ t: c.transaction, source: c.source })),
+    ...pendingList.map((t) => ({ t, source: 'pending' as const })),
+  ];
 
-  function edit(t: Transaction) {
-    router.push({ pathname: '/transacao/nova', params: { id: t.id } });
+  function toggle(t: Transaction) {
+    // Aporte em meta não muda de categoria: abre a tela própria (ver meta / desfazer aporte).
+    if (t.goalId) {
+      router.push({ pathname: '/transacao/nova', params: { id: t.id } });
+      return;
+    }
+    setOpenId((id) => (id === t.id ? null : t.id));
+  }
+
+  function confirm() {
+    router.navigate('/transacoes');
+    show('Categorias confirmadas');
   }
 
   return (
     <View style={styles.screen}>
       <BackHeader title="Categorização" fallbackHref="/transacoes" />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.intro}>
-          <View style={styles.aiBadge}>
-            <Text style={styles.aiBadgeText}>{usedAi ? '🤖 Categorizado por IA' : '🏷️ Categorização automática'}</Text>
-          </View>
-          <Text style={styles.introText}>
-            {categorized.length > 0
-              ? `${categorized.length} transação(ões) categorizada(s) automaticamente. Revise e confirme.`
-              : 'Revise as transações que ainda estão sem categoria.'}
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}>
+        <Card variant="ai" gap={6}>
+          <Overline color={theme.ai}>{usedAi ? '✦ Categorizado por IA' : '✦ Categorização automática'}</Overline>
+          <Text style={styles.bannerText}>
+            {categorized.length === 0
+              ? 'Revise as transações que ainda estão sem categoria.'
+              : categorized.length === 1
+                ? '1 transação categorizada automaticamente. Revise e confirme.'
+                : `${categorized.length} transações categorizadas automaticamente. Revise e confirme.`}
           </Text>
-        </View>
-
-        {categorized.map((c) => (
-          <CatItem
-            key={c.transaction.id}
-            transaction={c.transaction}
-            source={c.source}
-            onPress={() => edit(c.transaction)}
-          />
-        ))}
+        </Card>
 
         {pending.isPending ? (
-          <ActivityIndicator color={colors.primary} style={styles.loading} />
+          <ActivityIndicator color={theme.ink} style={styles.loading} />
         ) : pending.isError ? (
           <Text style={styles.error}>{getErrorMessage(pending.error)}</Text>
+        ) : rows.length === 0 ? (
+          <Card>
+            <Text style={styles.allDone}>Tudo categorizado! 🎉</Text>
+          </Card>
         ) : (
-          pendingList.map((t) => <CatItem key={t.id} transaction={t} onPress={() => edit(t)} />)
+          <View style={styles.list}>
+            {rows.map(({ t, source }) => (
+              <CatRow
+                key={t.id}
+                transaction={t}
+                source={source}
+                open={openId === t.id}
+                saving={assign.isPending && assign.variables.t.id === t.id}
+                onPress={() => toggle(t)}>
+                <CategoryPicker
+                  label="Escolha a categoria"
+                  categories={categories.data}
+                  value={t.category ? t.category.id : null}
+                  onChange={(categoryId) => assign.mutate({ t, categoryId })}
+                />
+              </CatRow>
+            ))}
+          </View>
         )}
-
-        {categorized.length === 0 && pendingList.length === 0 && !pending.isPending ? (
-          <Text style={styles.allDone}>Tudo categorizado! 🎉</Text>
-        ) : null}
 
         {categorize.isError ? <Text style={styles.error}>{getErrorMessage(categorize.error)}</Text> : null}
 
-        <View style={styles.actions}>
-          <Button title="✅ Confirmar Categorias" onPress={() => router.navigate('/transacoes')} />
-          {pendingList.length > 0 ? (
-            <Button
-              title={`🤖 Categorizar pendentes (${pendingList.length})`}
-              variant="secondary"
-              onPress={() => categorize.mutate()}
-              loading={categorize.isPending}
-            />
-          ) : null}
-          <Text style={styles.hint}>Toque numa transação para corrigir a categoria.</Text>
-        </View>
+        <Button title="Confirmar categorias" onPress={confirm} />
+        <Button
+          title={`✦ Categorizar pendentes (${pendingList.length})`}
+          variant="ai"
+          onPress={() => categorize.mutate()}
+          loading={categorize.isPending}
+          disabled={pendingList.length === 0}
+        />
+        <Text style={styles.hint}>Toque numa transação para trocar a categoria.</Text>
       </ScrollView>
     </View>
   );
 }
 
-/** .cat-item do protótipo. Sem categoria: destaque laranja "Não identificado". */
-function CatItem({ transaction: t, source, onPress }: { transaction: Transaction; source?: CategorySource; onPress: () => void }) {
-  const category = t.category;
+type RowProps = {
+  transaction: Transaction;
+  source: CategorySource | 'pending';
+  open: boolean;
+  saving: boolean;
+  onPress: () => void;
+  children: ReactNode;
+};
+
+/** Linha da revisão: descrição do banco em caixa alta, categoria + selo de origem e valor. */
+function CatRow({ transaction: t, source, open, saving, onPress, children }: RowProps) {
   const isIncome = t.type === 'income';
+  const badge = SOURCE_BADGE[source];
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.item, !category && styles.itemPending, pressed && styles.pressed]}
-      accessibilityRole="button">
-      <View style={[styles.dot, { backgroundColor: category ? category.color : colors.orange }]} />
-      <View style={styles.info}>
-        <Text style={styles.desc} numberOfLines={1}>
-          {t.description}
-        </Text>
-        {category ? (
-          <Text style={styles.cat}>
-            {categoryEmoji(category.icon)} {category.name}
-            {source ? <Text style={styles.source}>  ·  {SOURCE_LABEL[source]}</Text> : null}
+    <View style={[styles.row, open && styles.rowOpen]}>
+      <Pressable
+        onPress={onPress}
+        style={({ pressed }) => [styles.rowMain, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityHint="Abre as categorias">
+        <View style={styles.info}>
+          <Text style={styles.desc} numberOfLines={1}>
+            {t.description.toUpperCase()}
           </Text>
+          {t.category ? (
+            <View style={styles.catLine}>
+              <Text style={styles.cat} numberOfLines={1}>
+                {categoryEmoji(t.category.icon)} {t.category.name}
+              </Text>
+              <Badge label={badge.label} color={badge.color} background={badge.background} />
+            </View>
+          ) : (
+            <Text style={styles.catPending}>Não identificado — toque para categorizar</Text>
+          )}
+        </View>
+        {saving ? (
+          <ActivityIndicator color={theme.ink} />
         ) : (
-          <Text style={[styles.cat, styles.catPending]}>⚠️ Não identificado — toque para categorizar</Text>
+          <Text style={[styles.value, isIncome && styles.income]}>
+            {isIncome ? '+' : '-'} {formatMoney(t.amount)}
+          </Text>
         )}
-      </View>
-      <Text style={[styles.value, { color: isIncome ? colors.green : colors.red }]}>
-        {isIncome ? '+' : '-'} {formatMoney(t.amount)}
-      </Text>
-    </Pressable>
+      </Pressable>
+      {open ? <View style={styles.picker}>{children}</View> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
-  content: { paddingHorizontal: 20, paddingTop: 8, gap: 10 },
+  screen: { flex: 1, backgroundColor: theme.bg },
+  content: { paddingHorizontal: 20, paddingTop: 4, gap: 14 },
   loading: { marginVertical: 20 },
-  intro: { alignItems: 'center', gap: 8, marginBottom: 6 },
-  aiBadge: { backgroundColor: colors.purpleBg, paddingVertical: 6, paddingHorizontal: 14, borderRadius: 20 },
-  aiBadgeText: { fontSize: 12, fontFamily: fonts.bold, color: colors.purple },
-  introText: { fontSize: 13, fontFamily: fonts.regular, color: colors.textSecondary, textAlign: 'center' },
-  item: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radiusSm,
-  },
-  itemPending: { borderWidth: 2, borderColor: colors.orange, backgroundColor: colors.orangeBg },
-  pressed: { opacity: 0.6 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  info: { flex: 1, minWidth: 0 },
-  desc: { fontSize: 13, fontFamily: fonts.semibold, color: colors.text },
-  cat: { fontSize: 11, fontFamily: fonts.medium, color: colors.primary, marginTop: 2 },
-  catPending: { color: colors.orange },
-  source: { fontSize: 10, fontFamily: fonts.regular, color: colors.textMuted },
-  value: { fontSize: 13, fontFamily: fonts.bold },
-  allDone: { fontSize: 14, fontFamily: fonts.semibold, color: colors.green, textAlign: 'center', marginVertical: 12 },
-  error: { fontSize: 13, fontFamily: fonts.medium, color: colors.red, textAlign: 'center' },
-  actions: { gap: 10, marginTop: 12 },
-  hint: { fontSize: 11, fontFamily: fonts.regular, color: colors.textMuted, textAlign: 'center' },
+  bannerText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: theme.ink },
+
+  list: { gap: 8 },
+  row: { backgroundColor: theme.sf, borderWidth: 1, borderColor: theme.ln, borderRadius: radius },
+  rowOpen: { borderColor: theme.mut },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+  pressed: { opacity: 0.7 },
+  info: { flex: 1, minWidth: 0, gap: 6 },
+  desc: { fontSize: 13, fontFamily: fonts.bold, letterSpacing: 0.3, color: theme.ink },
+  catLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cat: { flexShrink: 1, fontSize: 13, fontFamily: fonts.medium, color: theme.mut },
+  catPending: { fontSize: 13, fontFamily: fonts.semibold, color: theme.warn },
+  value: { fontSize: 15, fontFamily: fonts.bold, color: theme.ink, fontVariant: ['tabular-nums'] },
+  income: { color: theme.pos },
+  picker: { paddingHorizontal: 16, paddingBottom: 16 },
+
+  allDone: { fontSize: 15, fontFamily: fonts.bold, color: theme.pos, textAlign: 'center' },
+  error: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center' },
+  hint: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
 });
