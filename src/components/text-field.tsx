@@ -57,6 +57,9 @@ const useStyles = makeStyles((t) => ({
     paddingVertical: 14,
     fontSize: 15,
     fontFamily: fonts.medium,
+    // Explícito de propósito: no iOS o campo nativo é reaproveitado entre telas, e sem um valor aqui
+    // o texto de exemplo herdava o espaçamento negativo dos valores grandes do MoneyField (letras coladas).
+    letterSpacing: 0,
     color: t.ink,
     backgroundColor: t.sf2,
     borderWidth: 1.5,
