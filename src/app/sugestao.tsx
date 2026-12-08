@@ -19,11 +19,15 @@ import {
   suggestionKeys,
   type SuggestionBatch,
 } from '@/services/suggestions';
+import { useSession } from '@/contexts/session';
+import { markAnalysisSeen, onboardingKeys, type OnboardingLocal } from '@/services/onboarding';
 import { formatShortDate } from '@/utils/date';
 
 export default function Sugestao() {
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
+  const { session } = useSession();
+  const userId = session ? session.user.id : '';
 
   const current = useQuery({ queryKey: suggestionKeys.current, queryFn: getCurrentSuggestion });
 
@@ -48,10 +52,17 @@ export default function Sugestao() {
   const batch = current.data ?? null;
 
   // A análise apareceu na tela: conta como lida (conquista "Conselheiro"). Uma vez por análise.
+  // Também marca "Ver a análise da semana" nos Primeiros passos, na hora (flag local, por usuário).
   const shownId = batch ? batch.headline.id : null;
   useEffect(() => {
-    if (shownId) markSuggestionRead(shownId).catch(() => {});
-  }, [shownId]);
+    if (!shownId) return;
+    markSuggestionRead(shownId).catch(() => {});
+    if (!userId) return;
+    markAnalysisSeen(userId).catch(() => {});
+    queryClient.setQueryData<OnboardingLocal>(onboardingKeys.local(userId), (old) =>
+      old ? { ...old, analysisSeen: true } : old,
+    );
+  }, [shownId, userId, queryClient]);
   const working = current.isPending || generate.isPending || (needsFirst && notStarted);
 
   return (

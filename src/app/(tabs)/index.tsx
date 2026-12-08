@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { EmptyState } from '@/components/empty-state';
+import { FirstStepsCard } from '@/components/first-steps-card';
 import { GoalTile } from '@/components/goal-card';
 import { Overline } from '@/components/overline';
 import { ProgressBar } from '@/components/progress-bar';
@@ -93,6 +95,8 @@ export default function Dashboard() {
 
       {budget.data ? <WeekDays weekStart={budget.data.weekStart} today={todayIso()} /> : null}
 
+      <FirstStepsCard />
+
       {newAchievements.length > 0 ? (
         <Card
           variant="warn"
@@ -150,23 +154,31 @@ export default function Dashboard() {
       </Card>
 
       <Section title="Transações recentes" onSeeAll={() => router.navigate('/transacoes')}>
-        <View style={styles.listCard}>
-          {recent.isPending ? (
-            <ActivityIndicator color={theme.ink} style={styles.cardLoading} />
-          ) : recent.isError ? (
-            <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
-          ) : recent.data.length === 0 ? (
-            <Text style={styles.empty}>Suas transações vão aparecer aqui.</Text>
-          ) : (
-            recent.data.map((t) => (
-              <TransactionItem
-                key={t.id}
-                transaction={t}
-                onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
-              />
-            ))
-          )}
-        </View>
+        {recent.data && recent.data.length === 0 ? (
+          <EmptyState
+            emoji="🧾"
+            title="Nenhuma transação ainda"
+            text="Anote um gasto ou traga o extrato do banco para ver para onde vai o dinheiro."
+            primary={{ title: 'Registrar gasto', onPress: () => router.push('/transacao/nova') }}
+            secondary={{ title: 'Importar extrato', onPress: () => router.push('/importar') }}
+          />
+        ) : (
+          <View style={styles.listCard}>
+            {recent.isPending ? (
+              <ActivityIndicator color={theme.ink} style={styles.cardLoading} />
+            ) : recent.isError ? (
+              <Text style={styles.errorText}>{getErrorMessage(recent.error)}</Text>
+            ) : (
+              recent.data.map((t) => (
+                <TransactionItem
+                  key={t.id}
+                  transaction={t}
+                  onPress={() => router.push({ pathname: '/transacao/nova', params: { id: t.id } })}
+                />
+              ))
+            )}
+          </View>
+        )}
       </Section>
 
       <Section title="Metas ativas" onSeeAll={() => router.navigate('/metas')}>
@@ -175,11 +187,12 @@ export default function Dashboard() {
         ) : goals.isError ? (
           <Text style={styles.errorText}>{getErrorMessage(goals.error)}</Text>
         ) : activeGoals.length === 0 ? (
-          <Card onPress={() => router.push('/meta/nova')} accessibilityLabel="Criar meta">
-            <Text style={styles.emptyGoals}>
-              Nenhuma meta ativa. <Text style={styles.link}>Criar meta →</Text>
-            </Text>
-          </Card>
+          <EmptyState
+            emoji="🎯"
+            title="Nenhuma meta ativa"
+            text="Escolha um objetivo e guarde um pouco por semana."
+            primary={{ title: 'Criar meta', onPress: () => router.push('/meta/nova') }}
+          />
         ) : (
           <View style={styles.goalGrid}>
             {activeGoals.map((g) => (
@@ -328,7 +341,5 @@ const styles = StyleSheet.create({
   },
   cardLoading: { paddingVertical: 16 },
   goalGrid: { flexDirection: 'row', gap: 12 },
-  empty: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center', paddingVertical: 16 },
-  emptyGoals: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
   errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', paddingVertical: 8 },
 });

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Card } from '@/components/card';
+import { EmptyState } from '@/components/empty-state';
 import { GoalCard } from '@/components/goal-card';
 import { Overline } from '@/components/overline';
 import { ScreenHeader } from '@/components/screen-header';
@@ -35,11 +35,12 @@ export default function Metas() {
             <View style={styles.section}>
               <Overline>Ativas</Overline>
               {active.length === 0 ? (
-                <Card gap={6} style={styles.empty}>
-                  <Text style={styles.emptyEmoji}>🎯</Text>
-                  <Text style={styles.emptyTitle}>Nenhuma meta ativa</Text>
-                  <Text style={styles.emptyText}>Crie uma meta e guarde um pouquinho toda semana.</Text>
-                </Card>
+                <EmptyState
+                  emoji="🎯"
+                  title="Nenhuma meta ativa"
+                  text="Crie uma meta e guarde um pouquinho toda semana."
+                  primary={{ title: 'Criar meta', onPress: () => router.push('/meta/nova') }}
+                />
               ) : (
                 <GoalList goals={active} />
               )}
@@ -54,12 +55,15 @@ export default function Metas() {
           </>
         )}
 
-        <Pressable
-          onPress={() => router.push('/meta/nova')}
-          style={({ pressed }) => [styles.create, pressed && styles.pressed]}
-          accessibilityRole="button">
-          <Text style={styles.createText}>+ Criar nova meta</Text>
-        </Pressable>
+        {/* Sem meta ativa, o botão já está no estado vazio. */}
+        {active.length > 0 ? (
+          <Pressable
+            onPress={() => router.push('/meta/nova')}
+            style={({ pressed }) => [styles.create, pressed && styles.pressed]}
+            accessibilityRole="button">
+            <Text style={styles.createText}>+ Criar nova meta</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -81,10 +85,6 @@ const styles = StyleSheet.create({
   loading: { marginTop: 40 },
   section: { gap: 12 },
   list: { gap: 12 },
-  empty: { alignItems: 'center', paddingVertical: 24 },
-  emptyEmoji: { fontSize: 34 },
-  emptyTitle: { fontSize: 16, fontFamily: fonts.bold, color: theme.ink },
-  emptyText: { fontSize: 13, lineHeight: 19, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
   create: {
     minHeight: 58,
     borderRadius: radius,

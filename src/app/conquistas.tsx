@@ -10,21 +10,7 @@ import { ProgressBar } from '@/components/progress-bar';
 import { display, fonts, pill, radius, theme } from '@/constants/theme';
 import { achievementKeys, getAchievements, type Achievement } from '@/services/achievements';
 import { getErrorMessage } from '@/services/api';
-
-/**
- * Fração do texto de progresso da API: "2 de 4 semanas" → 0,5; "R$ 310 de R$ 500" → 0,62.
- * Textos sem "X de Y" (ex.: "3 sem categoria") não têm barra.
- */
-function progressFraction(progress: string | null): number | null {
-  if (!progress) return null;
-  const match = /^(?:R\$\s*)?([\d.,]+)\s+de\s+(?:R\$\s*)?([\d.,]+)/.exec(progress.trim());
-  if (!match) return null;
-  const toNumber = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
-  const done = toNumber(match[1]);
-  const total = toNumber(match[2]);
-  if (!(total > 0) || Number.isNaN(done)) return null;
-  return Math.min(Math.max(done / total, 0), 1);
-}
+import { progressFraction } from '@/utils/achievements';
 
 export default function Conquistas() {
   const insets = useSafeAreaInsets();

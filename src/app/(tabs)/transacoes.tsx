@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleS
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Chip } from '@/components/chip';
+import { EmptyState } from '@/components/empty-state';
 import { ScreenHeader } from '@/components/screen-header';
 import { useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
@@ -162,9 +163,7 @@ export default function Transacoes() {
         ) : !list.data ? (
           <ActivityIndicator style={styles.loading} color={theme.ink} />
         ) : list.data.length === 0 ? (
-          <View style={styles.listCard}>
-            <Text style={styles.empty}>{emptyText(chip)}</Text>
-          </View>
+          <EmptyList chip={chip} isCurrentWeek={isCurrentWeek} onShowAll={() => setChip('all')} />
         ) : (
           <View style={styles.listCard}>
             {list.data.map((t) => (
@@ -179,7 +178,9 @@ export default function Transacoes() {
         )}
 
         <Button title="✦ Revisar e categorizar com a IA →" variant="ai" onPress={() => router.push('/categorizacao')} />
-        <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
+        {list.data && list.data.length > 0 ? (
+          <Text style={styles.hint}>Toque para editar · toque e segure para excluir.</Text>
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -210,8 +211,42 @@ function WeekArrow({ label, hint, disabled, onPress }: { label: string; hint: st
   );
 }
 
-function emptyText(chip: ChipKey) {
-  return chip === 'uncategorized' ? 'Nenhuma transação sem categoria. 🎉' : 'Nenhuma transação neste filtro.';
+const newExpense = () => router.push('/transacao/nova');
+const newIncome = () => router.push({ pathname: '/transacao/nova', params: { tipo: 'income' } });
+const importStatement = () => router.push('/importar');
+
+/** Lista vazia: frase do filtro escolhido e a ação que resolve. */
+function EmptyList({ chip, isCurrentWeek, onShowAll }: { chip: ChipKey; isCurrentWeek: boolean; onShowAll: () => void }) {
+  const week = isCurrentWeek ? 'nesta semana' : 'nessa semana';
+  if (chip === 'uncategorized') {
+    return (
+      <EmptyState
+        emoji="🎉"
+        title="Tudo categorizado"
+        text="Nenhuma transação sem categoria."
+        secondary={{ title: 'Ver todas', onPress: onShowAll }}
+      />
+    );
+  }
+  if (chip === 'income') {
+    return (
+      <EmptyState
+        emoji="💰"
+        title={`Nenhuma receita ${week}`}
+        text="Salário, PIX recebido, freela: registre o que entrou."
+        primary={{ title: 'Registrar receita', onPress: newIncome }}
+      />
+    );
+  }
+  return (
+    <EmptyState
+      emoji="🧾"
+      title={chip === 'expense' ? `Nenhum gasto ${week}` : `Nenhuma transação ${week}`}
+      text="Anote à mão ou importe o extrato do banco (OFX ou CSV)."
+      primary={{ title: 'Registrar gasto', onPress: newExpense }}
+      secondary={{ title: 'Importar extrato', onPress: importStatement }}
+    />
+  );
 }
 
 const styles = StyleSheet.create({
@@ -249,7 +284,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 6,
   },
-  empty: { fontSize: 13, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center', paddingVertical: 20 },
   hint: { fontSize: 12, fontFamily: fonts.medium, color: theme.mut, textAlign: 'center' },
   errorText: { fontSize: 13, fontFamily: fonts.semibold, color: theme.neg, textAlign: 'center', marginVertical: 20 },
 });

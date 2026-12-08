@@ -35,14 +35,15 @@ import { formatFullDate, fromIsoDate, todayIso } from '@/utils/date';
 import { formatMoney, parseMoney, toMoneyInput } from '@/utils/money';
 
 export default function NovaTransacao() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  // ?tipo=income: "Registrar receita" (tela vazia de Transações) já abre em Receita.
+  const { id, tipo } = useLocalSearchParams<{ id?: string; tipo?: string }>();
   const existing = useQuery({
     queryKey: transactionKeys.detail(id ?? ''),
     queryFn: () => getTransaction(id!),
     enabled: !!id,
   });
 
-  if (!id) return <TransactionForm defaults={toFormValues()} />;
+  if (!id) return <TransactionForm defaults={toFormValues(undefined, tipo)} />;
 
   if (existing.data && existing.data.goalId !== null) {
     return <DepositTransaction transaction={existing.data} goalId={existing.data.goalId} />;
@@ -136,9 +137,10 @@ type FormValues = {
 // Valores iniciais montados fora do componente: o React Compiler (app.json → reactCompiler)
 // gerava `initial.date` sem o "?." quando o componente lia campos opcionais de `initial`,
 // e a tela quebrava ao criar uma transação nova ("Cannot read property 'date' of undefined").
-function toFormValues(t?: Transaction): FormValues {
+function toFormValues(t?: Transaction, tipo?: string): FormValues {
   if (!t) {
-    return { type: 'expense', description: '', amount: '', date: todayIso(), categoryId: null, notes: '' };
+    const type: TransactionType = tipo === 'income' ? 'income' : 'expense';
+    return { type, description: '', amount: '', date: todayIso(), categoryId: null, notes: '' };
   }
   return {
     type: t.type,

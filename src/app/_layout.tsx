@@ -71,14 +71,16 @@ function SplashScreenController() {
 }
 
 // Rotas protegidas: quem está logado só vê (tabs); quem não está só vê (auth).
-// Ao logar ou sair, o Expo Router redireciona sozinho para o redirectTo.
+// Conta recém-cadastrada vê antes as boas-vindas (só elas), até tocar em "Pular" ou "Começar".
+// Ao logar, cadastrar, sair ou terminar as boas-vindas, o Expo Router redireciona sozinho para o redirectTo.
 // Sem o redirectTo, ao sair ele tentaria abrir "/" dentro de (auth), que não existe (Unmatched Route).
 function RootNavigator() {
-  const { session } = useSession();
+  const { session, welcomePending } = useSession();
+  const signedIn = !!session;
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }}>
-      <Stack.Protected guard={!!session} redirectTo="/login">
+      <Stack.Protected guard={signedIn && !welcomePending} redirectTo={signedIn ? '/boas-vindas' : '/login'}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="transacao/nova" />
         <Stack.Screen name="meta/nova" />
@@ -92,7 +94,11 @@ function RootNavigator() {
         <Stack.Screen name="historico" />
       </Stack.Protected>
 
-      <Stack.Protected guard={!session} redirectTo="/">
+      <Stack.Protected guard={signedIn && welcomePending} redirectTo={signedIn ? '/' : '/login'}>
+        <Stack.Screen name="boas-vindas" options={{ gestureEnabled: false, animation: 'fade' }} />
+      </Stack.Protected>
+
+      <Stack.Protected guard={!signedIn} redirectTo={welcomePending ? '/boas-vindas' : '/'}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
     </Stack>
