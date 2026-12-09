@@ -6,9 +6,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { Logo } from '@/components/logo';
 import { TextField } from '@/components/text-field';
 import { WeekBars } from '@/components/week-strip';
-import { display, fonts } from '@/constants/theme';
+import { fonts } from '@/constants/theme';
 import { useSession } from '@/contexts/session';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
@@ -47,12 +48,7 @@ export default function Login() {
       <WeekBars />
 
       <View style={styles.brand}>
-        <View style={styles.wordmark} accessible accessibilityRole="header" accessibilityLabel="SextouIA">
-          <Text style={styles.sextou}>Sextou</Text>
-          <View style={styles.iaBadge}>
-            <Text style={styles.iaText}>IA</Text>
-          </View>
-        </View>
+        <Logo height={84} />
         <Text style={styles.tagline}>Seu planner financeiro semanal com IA</Text>
       </View>
 
@@ -105,14 +101,10 @@ export default function Login() {
 }
 
 const useStyles = makeStyles((t) => ({
-  content: { paddingHorizontal: 28 },
+  content: { paddingHorizontal: 32 },
   brand: { marginTop: 'auto', paddingTop: 40 },
-  wordmark: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  sextou: { ...display(78, 80), color: t.ink },
-  iaBadge: { backgroundColor: t.ac, borderRadius: 10, paddingVertical: 6, paddingHorizontal: 10, marginTop: 10 },
-  iaText: { fontSize: 18, fontFamily: fonts.extrabold, color: t.acInk },
-  tagline: { marginTop: 16, maxWidth: 250, fontSize: 17, lineHeight: 25, fontFamily: fonts.medium, color: t.mut },
-  form: { marginTop: 36, gap: 14 },
+  tagline: { marginTop: 18, maxWidth: 260, fontSize: 17, lineHeight: 25, fontFamily: fonts.medium, color: t.mut },
+  form: { marginTop: 40, gap: 14 },
   error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },
   submit: { marginTop: 6 },
   signup: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
