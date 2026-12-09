@@ -6,6 +6,7 @@ import type { Transaction } from '@/services/transactions';
 import { categoryBackground, categoryColor, categoryEmoji } from '@/utils/category-icons';
 import { formatRelativeDay } from '@/utils/date';
 import { formatMoney } from '@/utils/money';
+import { summarizeDescription } from '@/utils/statement-text';
 
 type Props = {
   transaction: Transaction;
@@ -18,11 +19,14 @@ type Props = {
 /**
  * Linha de transação: ícone da categoria (44), descrição, categoria, valor e data.
  * Despesa em texto normal (vermelho fica só para erro e estouro); receita em verde, com "+".
+ * Descrição de extrato ("Transferência enviada pelo Pix - NOME - ...") vira título "NOME" e "Pix enviado · categoria".
  */
 export function TransactionItem({ transaction: t, onPress, onLongPress }: Props) {
   const styles = useStyles();
   const { theme } = useTheme();
   const isIncome = t.type === 'income';
+  const { kind, who } = summarizeDescription(t.description);
+  const categoryName = t.category ? t.category.name : 'Sem categoria';
 
   return (
     <Pressable
@@ -40,10 +44,11 @@ export function TransactionItem({ transaction: t, onPress, onLongPress }: Props)
       </View>
       <View style={styles.info}>
         <Text style={styles.name} numberOfLines={1}>
-          {t.description}
+          {who}
         </Text>
-        <Text style={[styles.category, !t.category && styles.uncategorized]} numberOfLines={1}>
-          {t.category?.name ?? 'Sem categoria'}
+        <Text style={styles.category} numberOfLines={1}>
+          {kind ? `${kind} · ` : null}
+          <Text style={!t.category && styles.uncategorized}>{categoryName}</Text>
         </Text>
       </View>
       <View style={styles.amount}>

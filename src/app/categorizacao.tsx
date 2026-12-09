@@ -11,28 +11,20 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
+import { CategoryReason, SOURCE_BADGE, type RowSource } from '@/components/category-reason';
 import { IncomeOriginPicker } from '@/components/income-origin-picker';
 import { Overline } from '@/components/overline';
-import { fonts, radius, type Theme } from '@/constants/theme';
+import { fonts, radius } from '@/constants/theme';
 import { useToast } from '@/contexts/toast';
 import { getErrorMessage } from '@/services/api';
 import { categoryKeys, getCategories } from '@/services/categories';
-import { categorizeKeys, categorizeTransactions, type CategorizeResult, type CategorySource } from '@/services/imports';
+import { categorizeKeys, categorizeTransactions, type CategorizeResult } from '@/services/imports';
 import { getTransactions, transactionKeys, updateTransaction, type Transaction } from '@/services/transactions';
 import { categoryEmoji } from '@/utils/category-icons';
 import { formatMoney } from '@/utils/money';
+import { summarizeDescription } from '@/utils/statement-text';
 
 const PENDING_FILTER = { uncategorized: true };
-
-type ThemeColor = Exclude<keyof Theme, 'statusBar'>;
-
-// Cores como chaves do tema: o selo acompanha o tema claro/escuro.
-const SOURCE_BADGE: Record<CategorySource | 'pending', { label: string; color: ThemeColor; background: ThemeColor }> = {
-  ai: { label: 'IA', color: 'ai', background: 'aiBg' },
-  rules: { label: 'REGRA', color: 'mut', background: 'sf2' },
-  manual: { label: 'VOCÊ', color: 'acTx', background: 'sf2' },
-  pending: { label: 'PENDENTE', color: 'warn', background: 'warnBg' },
-};
 
 export default function Categorizacao() {
   const styles = useStyles();
@@ -93,7 +85,7 @@ export default function Categorizacao() {
   const pendingIds = new Set(pendingList.map((t) => t.id));
   const categorized = (last.data ? last.data.transactions : []).filter((c) => !pendingIds.has(c.transaction.id));
   const usedAi = categorized.some((c) => c.source === 'ai');
-  const rows: { t: Transaction; source: CategorySource | 'pending' }[] = [
+  const rows: { t: Transaction; source: RowSource }[] = [
     ...categorized.map((c) => ({ t: c.transaction, source: c.source })),
     ...pendingList.map((t) => ({ t, source: 'pending' as const })),
   ];
@@ -183,19 +175,23 @@ export default function Categorizacao() {
 
 type RowProps = {
   transaction: Transaction;
-  source: CategorySource | 'pending';
+  source: RowSource;
   open: boolean;
   saving: boolean;
   onPress: () => void;
   children: ReactNode;
 };
 
-/** Linha da revisão: descrição do banco em caixa alta, categoria + selo de origem e valor. */
+/**
+ * Linha da revisão: quem está do outro lado (resumo da descrição do banco), tipo + categoria + selo e valor.
+ * Aberta, mostra em que a IA/regra se baseou e o texto inteiro do extrato antes das categorias.
+ */
 function CatRow({ transaction: t, source, open, saving, onPress, children }: RowProps) {
   const styles = useStyles();
   const { theme } = useTheme();
   const isIncome = t.type === 'income';
   const badge = SOURCE_BADGE[source];
+  const { kind, who } = summarizeDescription(t.description);
 
   return (
     <View style={[styles.row, open && styles.rowOpen]}>
@@ -207,17 +203,19 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
         accessibilityHint={isIncome ? 'Abre as origens da entrada' : 'Abre as categorias'}>
         <View style={styles.info}>
           <Text style={styles.desc} numberOfLines={1}>
-            {t.description.toUpperCase()}
+            {who.toUpperCase()}
           </Text>
           {t.category ? (
             <View style={styles.catLine}>
               <Text style={styles.cat} numberOfLines={1}>
+                {kind ? `${kind} · ` : null}
                 {categoryEmoji(t.category.icon)} {t.category.name}
               </Text>
               <Badge label={badge.label} color={theme[badge.color]} background={theme[badge.background]} />
             </View>
           ) : (
             <Text style={styles.catPending}>
+              {kind ? <Text style={styles.cat}>{kind} · </Text> : null}
               {isIncome ? 'Origem não identificada — toque para escolher' : 'Não identificado — toque para categorizar'}
             </Text>
           )}
@@ -230,7 +228,12 @@ function CatRow({ transaction: t, source, open, saving, onPress, children }: Row
           </Text>
         )}
       </Pressable>
-      {open ? <View style={styles.picker}>{children}</View> : null}
+      {open ? (
+        <View style={styles.picker}>
+          <CategoryReason source={source} reason={t.categoryReason} statement={t.description} />
+          {children}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -253,7 +256,7 @@ const useStyles = makeStyles((t) => ({
   catPending: { fontSize: 13, fontFamily: fonts.semibold, color: t.warn },
   value: { fontSize: 15, fontFamily: fonts.bold, color: t.ink, fontVariant: ['tabular-nums'] },
   income: { color: t.pos },
-  picker: { paddingHorizontal: 16, paddingBottom: 16 },
+  picker: { paddingHorizontal: 16, paddingBottom: 16, gap: 14 },
 
   allDone: { fontSize: 15, fontFamily: fonts.bold, color: t.pos, textAlign: 'center' },
   error: { fontSize: 13, fontFamily: fonts.semibold, color: t.neg, textAlign: 'center' },

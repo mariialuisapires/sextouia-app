@@ -16,6 +16,10 @@ export type Transaction = {
   weeklyBudgetId: string | null;
   /** Preenchido quando o lançamento é um aporte em meta (não pode ser editado; excluir desfaz o aporte). */
   goalId: string | null;
+  /** Quem escolheu a categoria automaticamente: IA ou regras. null = a pessoa escolheu ou está sem categoria. */
+  categorySource: 'ai' | 'rules' | null;
+  /** Em que a IA ou a regra se baseou (ex.: "Contém “ifood”"). */
+  categoryReason: string | null;
 };
 
 export type TransactionFilter = {

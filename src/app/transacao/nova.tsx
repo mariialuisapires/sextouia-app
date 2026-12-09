@@ -10,6 +10,7 @@ import { BackHeader } from '@/components/back-header';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { CategoryPicker } from '@/components/category-picker';
+import { CategoryReason } from '@/components/category-reason';
 import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
 import { IncomeOriginPicker, incomeOriginIds } from '@/components/income-origin-picker';
@@ -58,7 +59,7 @@ export default function NovaTransacao() {
   }
 
   return existing.data ? (
-    <TransactionForm transactionId={existing.data.id} defaults={toFormValues(existing.data)} />
+    <TransactionForm transactionId={existing.data.id} defaults={toFormValues(existing.data)} origin={existing.data} />
   ) : (
     <View style={styles.screen}>
       <BackHeader title="Editar Transação" fallbackHref="/transacoes" />
@@ -176,7 +177,14 @@ const TYPE_OPTIONS: { value: TransactionType; label: string }[] = [
   { value: 'income', label: 'Receita' },
 ];
 
-function TransactionForm({ transactionId, defaults }: { transactionId?: string; defaults: FormValues }) {
+type FormProps = {
+  transactionId?: string;
+  defaults: FormValues;
+  /** Transação sendo editada: se veio do extrato (ou foi categorizada sozinha), mostra o texto original e o motivo. */
+  origin?: Transaction;
+};
+
+function TransactionForm({ transactionId, defaults, origin }: FormProps) {
   const styles = useStyles();
   const { theme } = useTheme();
   const queryClient = useQueryClient();
@@ -197,6 +205,9 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
   const [dateChoice, setDateChoice] = useState<DateChoice>(dateChoiceOf(defaults.date));
   const [showNotes, setShowNotes] = useState(defaults.notes !== '');
   const isIncome = type === 'income';
+  // Trocar a categoria aqui faz o motivo da IA/regra deixar de valer (o servidor apaga ao salvar).
+  const categoryChanged = categoryId !== defaults.categoryId;
+  const showOrigin = origin !== undefined && (origin.source !== 'manual' || origin.categoryReason !== null);
 
   // Ao trocar para Receita, uma categoria de despesa não faz sentido: limpa (a pessoa escolhe a origem).
   function changeType(next: TransactionType) {
@@ -291,6 +302,14 @@ function TransactionForm({ transactionId, defaults }: { transactionId?: string; 
             error={errors.amount}
           />
         </View>
+
+        {showOrigin ? (
+          <CategoryReason
+            source={categoryChanged ? (categoryId ? 'manual' : null) : origin.categorySource}
+            reason={categoryChanged ? null : origin.categoryReason}
+            statement={origin.description}
+          />
+        ) : null}
 
         {isIncome ? (
           <>
