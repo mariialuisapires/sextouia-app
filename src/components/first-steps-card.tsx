@@ -2,8 +2,8 @@
 // Cada item se marca sozinho com os dados da API; as chaves do React Query são as mesmas que as outras
 // telas invalidam, então o card se atualiza ao voltar de Nova transação, Importar, Nova meta ou Sugestão.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, type Href } from 'expo-router';
-import { useEffect } from 'react';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { useCallback, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { makeStyles, useTheme } from '@/contexts/theme';
@@ -59,7 +59,7 @@ export function useFirstSteps(forHidden = false) {
   const { session } = useSession();
   const userId = session ? session.user.id : '';
 
-  // Flags locais: lidas uma vez por sessão; quem muda (Ocultar, Sugestão, Perfil) atualiza o cache na hora.
+  // Flags locais: lidas uma vez por sessão; quem muda (Ocultar, Sugestão, Perfil, comemoração) atualiza o cache na hora.
   const local = useQuery({
     queryKey: onboardingKeys.local(userId),
     queryFn: () => getOnboardingLocal(userId),
@@ -103,36 +103,30 @@ export function useFirstSteps(forHidden = false) {
   return { userId, ready, steps, doneCount, allDone, hide, reopen };
 }
 
-export function FirstStepsCard() {
+type CardProps = {
+  /** Os 5 passos ficaram prontos com o Início na frente: hora da comemoração (uma vez só). */
+  onComplete?: () => void;
+};
+
+export function FirstStepsCard({ onComplete }: CardProps) {
   const styles = useStyles();
   const { theme } = useTheme();
-  const { userId, ready, steps, doneCount, allDone, hide } = useFirstSteps();
+  const { ready, steps, doneCount, allDone, hide } = useFirstSteps();
+  const celebrated = useRef(false);
 
-  // Tudo feito: grava "closed" no celular. O cache continua "active" nesta sessão, para o parabéns
-  // ficar na tela até a pessoa fechar; na próxima abertura do app o card não aparece mais.
-  useEffect(() => {
-    if (allDone && userId) void closeFirstSteps(userId).catch(() => {});
-  }, [allDone, userId]);
+  // Só com o Início em foco: o último passo costuma ser feito em outra tela (ex.: Sugestão), e a
+  // comemoração deve tocar quando a pessoa voltar. A flag "closed" é gravada antes da animação,
+  // para não repetir se o app fechar no meio.
+  useFocusEffect(
+    useCallback(() => {
+      if (!allDone || celebrated.current) return;
+      celebrated.current = true;
+      hide();
+      if (onComplete) onComplete();
+    }, [allDone, hide, onComplete]),
+  );
 
-  if (!ready) return null;
-
-  if (allDone) {
-    return (
-      <Card variant="hero" gap={6}>
-        <Text style={styles.congratsTitle}>Parabéns! 🎉</Text>
-        <Text style={styles.congratsText}>
-          Você deu os primeiros passos no SextouIA. Agora é manter a semana no controle.
-        </Text>
-        <Pressable
-          onPress={hide}
-          hitSlop={8}
-          style={({ pressed }) => [styles.congratsClose, pressed && styles.pressed]}
-          accessibilityRole="button">
-          <Text style={styles.congratsCloseText}>Fechar</Text>
-        </Pressable>
-      </Card>
-    );
-  }
+  if (!ready || allDone) return null;
 
   return (
     <Card gap={12}>
@@ -210,8 +204,4 @@ const useStyles = makeStyles((t) => ({
   labelDone: { color: t.mut, textDecorationLine: 'line-through' },
   arrow: { fontSize: 20, color: t.mut },
 
-  congratsTitle: { ...display(26, 30), color: t.heroInk },
-  congratsText: { fontSize: 14, lineHeight: 20, fontFamily: fonts.medium, color: t.heroMut },
-  congratsClose: { alignSelf: 'flex-start', marginTop: 6 },
-  congratsCloseText: { fontSize: 14, fontFamily: fonts.extrabold, color: t.heroInk, textDecorationLine: 'underline' },
 }));

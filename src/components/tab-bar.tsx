@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/tabs';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { makeStyles, useTheme } from '@/contexts/theme';
@@ -24,6 +24,13 @@ function barBottom(insetBottom: number) {
 export function useTabBarSpace(): number {
   const insets = useSafeAreaInsets();
   return barBottom(insets.bottom) + BAR_HEIGHT + 30;
+}
+
+/** Centro do botão + na tela (a barra é simétrica: o + fica no meio). Usado pela comemoração do onboarding. */
+export function useFabCenter(): { x: number; y: number } {
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  return { x: width / 2, y: height - barBottom(insets.bottom) - BAR_HEIGHT / 2 };
 }
 
 type Props = BottomTabBarProps & { onAddPress: () => void };

@@ -4,7 +4,7 @@ import { getItem, setItem } from './storage';
 
 /** Boas-vindas: "pending" só é gravado no cadastro; o login nunca grava, então conta antiga não vê. */
 export type WelcomeFlag = 'pending' | 'done' | null;
-/** Card "Primeiros passos": "active" no cadastro; "closed" depois do parabéns ou do "Ocultar". */
+/** Card "Primeiros passos": "active" no cadastro; "closed" ao começar a comemoração (5 passos feitos) ou no "Ocultar". */
 export type FirstStepsFlag = 'active' | 'closed' | null;
 
 export type OnboardingLocal = {

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,7 +12,8 @@ import { FirstStepsCard } from '@/components/first-steps-card';
 import { GoalTile } from '@/components/goal-card';
 import { Overline } from '@/components/overline';
 import { ProgressBar } from '@/components/progress-bar';
-import { useTabBarSpace } from '@/components/tab-bar';
+import { OnboardingCelebration, type ScreenRect } from '@/components/onboarding-celebration';
+import { useFabCenter, useTabBarSpace } from '@/components/tab-bar';
 import { TransactionItem } from '@/components/transaction-item';
 import { WeekDays } from '@/components/week-strip';
 import { display, fonts, pill, radius } from '@/constants/theme';
@@ -48,6 +49,19 @@ export default function Dashboard() {
   // Consultar as conquistas também avalia as regras: "newlyUnlocked" traz o que acabou de ser desbloqueado.
   const achievements = useQuery({ queryKey: achievementKeys.all, queryFn: getAchievements });
   const [dismissed, setDismissed] = useState<string[]>([]);
+
+  // Comemoração do fim dos primeiros passos: mede a faixa da semana (o círculo sai da sexta) e mostra a animação.
+  const weekRef = useRef<ComponentRef<typeof View>>(null);
+  const fab = useFabCenter();
+  const [celebration, setCelebration] = useState<{ rect: ScreenRect | null } | null>(null);
+  const celebrate = useCallback(() => {
+    const node = weekRef.current;
+    if (!node) {
+      setCelebration({ rect: null });
+      return;
+    }
+    node.measureInWindow((x, y, width, height) => setCelebration({ rect: { x, y, width, height } }));
+  }, []);
 
   // As abas ficam montadas: ao voltar para o Início (ex.: depois de concluir uma meta), reavalia as conquistas.
   const queryClient = useQueryClient();
@@ -96,9 +110,26 @@ export default function Dashboard() {
         </Pressable>
       </View>
 
-      {budget.data ? <WeekDays weekStart={budget.data.weekStart} today={todayIso()} /> : null}
+      {budget.data ? (
+        <View ref={weekRef} collapsable={false}>
+          <WeekDays weekStart={budget.data.weekStart} today={todayIso()} />
+        </View>
+      ) : null}
 
-      <FirstStepsCard />
+      <FirstStepsCard onComplete={celebrate} />
+
+      {celebration ? (
+        <OnboardingCelebration
+          firstName={firstName}
+          week={
+            budget.data && celebration.rect
+              ? { weekStart: budget.data.weekStart, today: todayIso(), rect: celebration.rect }
+              : null
+          }
+          fab={fab}
+          onDone={() => setCelebration(null)}
+        />
+      ) : null}
 
       {newAchievements.length > 0 ? (
         <Card
