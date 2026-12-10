@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeStyles, useTheme } from '@/contexts/theme';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { Avatar } from '@/components/avatar';
 import { EmptyState } from '@/components/empty-state';
 import { FirstStepsCard } from '@/components/first-steps-card';
 import { GoalTile } from '@/components/goal-card';
@@ -106,7 +107,7 @@ export default function Dashboard() {
           style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
           accessibilityRole="button"
           accessibilityLabel="Abrir perfil">
-          <Text style={styles.avatarText}>{initials(fullName)}</Text>
+          <Avatar name={fullName} size={44} />
         </Pressable>
       </View>
 
@@ -241,15 +242,6 @@ export default function Dashboard() {
   );
 }
 
-/** "Maria Luisa Pires" → "MP" */
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '';
-  const first = parts[0][0];
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
-  return (first + last).toUpperCase();
-}
-
 /** Hero verde-limão: saldo grande com "R$", inteiro e centavos em tamanhos diferentes. */
 function BalanceHero({ budget }: { budget: Budget }) {
   const styles = useStyles();
@@ -334,8 +326,7 @@ const useStyles = makeStyles((t) => ({
   headerTexts: { flex: 1, minWidth: 0, gap: 2 },
   greeting: { fontSize: 14, fontFamily: fonts.medium, color: t.mut },
   week: { ...display(30, 34), color: t.ink },
-  avatar: { width: 44, height: 44, borderRadius: pill, backgroundColor: t.sf2, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontSize: 13, fontFamily: fonts.extrabold, color: t.ink },
+  avatar: { width: 44, height: 44, borderRadius: pill },
 
   achievement: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   achievementEmoji: { fontSize: 26 },

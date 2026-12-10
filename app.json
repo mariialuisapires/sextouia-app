@@ -36,6 +36,14 @@
         }
       ],
       "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O SextouIA usa suas fotos para você escolher a foto de perfil.",
+          "cameraPermission": "O SextouIA usa a câmera para você tirar a foto de perfil.",
+          "microphonePermission": false
+        }
+      ],
       "expo-font",
       "@react-native-community/datetimepicker"
     ],
